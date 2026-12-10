@@ -1,0 +1,76 @@
+{
+  "production_model": "logistic_regression",
+  "selection_method": "highest mean 5-fold CV F1 on the training split",
+  "train_articles": 30703,
+  "test_articles": 7676,
+  "models": {
+    "logistic_regression": {
+      "accuracy": 0.984,
+      "precision": 0.993,
+      "recall": 0.9716,
+      "f1": 0.9822,
+      "confusion_matrix": [
+        [
+          4161,
+          24
+        ],
+        [
+          99,
+          3392
+        ]
+      ],
+      "cv_f1_mean": 0.9829
+    },
+    "decision_tree": {
+      "accuracy": 0.9437,
+      "precision": 0.9401,
+      "recall": 0.9358,
+      "f1": 0.938,
+      "confusion_matrix": [
+        [
+          3977,
+          208
+        ],
+        [
+          224,
+          3267
+        ]
+      ],
+      "cv_f1_mean": 0.9353
+    },
+    "gradient_boosting": {
+      "accuracy": 0.9655,
+      "precision": 0.9792,
+      "recall": 0.9441,
+      "f1": 0.9614,
+      "confusion_matrix": [
+        [
+          4115,
+          70
+        ],
+        [
+          195,
+          3296
+        ]
+      ],
+      "cv_f1_mean": 0.9635
+    },
+    "random_forest": {
+      "accuracy": 0.9802,
+      "precision": 0.9912,
+      "recall": 0.9651,
+      "f1": 0.9779,
+      "confusion_matrix": [
+        [
+          4155,
+          30
+        ],
+        [
+          122,
+          3369
+        ]
+      ],
+      "cv_f1_mean": 0.9774
+    }
+  }
+}
