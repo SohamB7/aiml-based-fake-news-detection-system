@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create account — AIML-Based Fake News Detection</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="site-header"><div class="container header-inner">
+    <div class="brand"><div class="brand-mark" aria-hidden="true">FN</div>
+      <div><strong>AIML-Based Fake News Detection</strong><span>AI-Powered News Verification</span></div></div>
+    <nav aria-label="Page sections"><a href="/">Home</a><a href="/login">Log in</a></nav>
+  </div></header>
+  <main class="container">
+    <section class="card auth-card">
+      <h1 class="auth-title">Create your account</h1>
+      <p class="subtitle">Your checks and history stay private to your account.</p>
+      {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
+      <form method="post" action="/register" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="name"><strong>Your name</strong></label>
+        <input type="text" id="name" name="name" value="{{ name or '' }}"
+               autocomplete="name" maxlength="100" required autofocus>
+        <label for="email"><strong>Email</strong></label>
+        <input type="email" id="email" name="email" value="{{ email or '' }}"
+               autocomplete="email" required>
+        <label for="password"><strong>Password</strong></label>
+        <input type="password" id="password" name="password"
+               autocomplete="new-password" required aria-describedby="password-hint">
+        <p class="small" id="password-hint">Use at least 8 characters with letters
+        and numbers. Longer is stronger — a short phrase with a number works well.
+        Your password is stored only as a secure hash, never as plain text.</p>
+        <div class="buttons">
+          <button type="submit" class="primary">Create account</button>
+          <a class="button-link" href="/login">Already have an account? Log in</a>
+        </div>
+      </form>
+    </section>
+  </main>
+  <footer><div class="container"><p>AIML-Based Fake News Detection System · Version {{ version }}</p></div></footer>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>API Documentation — AIML-Based Fake News Detection</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">FN</div>
+        <div>
+          <strong>API Documentation</strong>
+          <span>Version {{ version }} · API v1</span>
+        </div>
+      </div>
+      <nav aria-label="Page sections">
+        <a href="/">Analyzer</a>
+        <a href="/api/docs">API Docs</a>
+      </nav>
+    </div>
+  </header>
+  <main class="container">
+    <section class="card">
+      <h2>Base URL and versioning</h2>
+      <p>Canonical endpoints live under <code>/api/v1/</code>. The older
+      <code>/api/</code> paths still work as aliases, so existing clients
+      do not break. All errors return JSON like
+      <code>{"error": "..."}</code> with a proper HTTP status code
+      (400 bad input, 404 unknown id/endpoint, 413 too large,
+      503 model not loaded).</p>
+    </section>
+    <section class="card">
+      <h2>Endpoints</h2>
+      <table>
+        <tr><th>Method</th><th>Endpoint</th><th>Purpose</th></tr>
+        <tr><td>GET</td><td><code>/api/v1/health</code></td><td>Status, model loaded, version</td></tr>
+        <tr><td>POST</td><td><code>/api/v1/predict</code></td><td>Check one news text</td></tr>
+        <tr><td>POST</td><td><code>/api/v1/predict-url</code></td><td>Fetch a public article URL, then check it</td></tr>
+        <tr><td>POST</td><td><code>/api/v1/live-check</code></td><td>Search the live web for coverage: trusted outlets, fact-checks, evidence summary (needs internet; separate from the model verdict)</td></tr>
+        <tr><td>POST</td><td><code>/api/v1/batch</code></td><td>Check many items (.txt/.csv upload or JSON list); <code>?format=csv</code> downloads CSV</td></tr>
+        <tr><td>GET</td><td><code>/api/v1/history</code></td><td>Latest 20 saved checks</td></tr>
+        <tr><td>GET</td><td><code>/api/v1/stats</code></td><td>Totals, fake/real counts, feedback accuracy</td></tr>
+        <tr><td>POST</td><td><code>/api/v1/feedback</code></td><td>Mark a prediction correct/incorrect</td></tr>
+        <tr><td>GET</td><td><code>/api/v1/report/&lt;id&gt;</code></td><td>Download plain-text analysis report</td></tr>
+      </table>
+    </section>
+    <section class="card">
+      <h2>Example: predict</h2>
+      <p>Request</p>
+      <pre class="code-block">POST /api/v1/predict
+Content-Type: application/json
+
+{"text": "Insiders claim the council secretly diverted the budget..."}</pre>
+      <p>Response (shortened)</p>
+      <pre class="code-block">{
+  "id": 1,
+  "verdict": "fake",
+  "verdict_label": "Likely Fake",
+  "confidence": 76.7,
+  "fake_probability": 76.7,
+  "real_probability": 23.3,
+  "model": "logistic_regression",
+  "top_fake_words": [{"word": "secretly", "score": 0.1234}],
+  "top_real_words": [{"word": "budget", "score": -0.0567}],
+  "stats": {"words": 34, "characters": 210, "sentences": 2},
+  "linguistic_features": {
+    "word_count": 34, "sentence_count": 2,
+    "avg_sentence_length": 17.0, "capital_letter_ratio": 1.2,
+    "exclamation_count": 0, "question_count": 0,
+    "unique_word_ratio": 88.2
+  }
+}</pre>
+      <p class="small">Linguistic features are writing-style signals shown
+      for information only; they are not inputs to the model.</p>
+    </section>
+    <section class="card">
+      <h2>Example: batch</h2>
+      <pre class="code-block">POST /api/v1/batch
+Content-Type: application/json
+
+{"texts": ["first news text...", "second news text..."]}</pre>
+      <p>Or upload a file: multipart form field <code>file</code> with a
+      <code>.txt</code> file (one news per line) or a <code>.csv</code>
+      file with a <code>text</code> column. Maximum 100 items.
+      Add <code>?format=csv</code> to download the results as CSV.</p>
+      <pre class="code-block">{
+  "total": 2, "fake_count": 1, "real_count": 1, "error_count": 0,
+  "results": [
+    {"row": 1, "id": 3, "verdict": "fake", "confidence": 76.7},
+    {"row": 2, "id": 4, "verdict": "real", "confidence": 81.44}
+  ]
+}</pre>
+    </section>
+    <section class="card">
+      <h2>Example: feedback and health</h2>
+      <pre class="code-block">POST /api/v1/feedback
+{"id": 1, "correct": true}
+
+GET /api/v1/health
+{"status": "ok", "model_loaded": true, "version": "{{ version }}",
+ "api_version": "v1", "algorithm": "Logistic Regression"}</pre>
+    </section>
+  </main>
+  <footer>
+    <div class="container">
+      <p><strong>AIML-Based Fake News Detection System</strong> · API v1</p>
+    </div>
+  </footer>
+</body>
+</html>

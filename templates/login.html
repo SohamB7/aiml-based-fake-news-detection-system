@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Log in — AIML-Based Fake News Detection</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="site-header"><div class="container header-inner">
+    <div class="brand"><div class="brand-mark" aria-hidden="true">FN</div>
+      <div><strong>AIML-Based Fake News Detection</strong><span>AI-Powered News Verification</span></div></div>
+    <nav aria-label="Page sections"><a href="/">Home</a><a href="/register">Create account</a></nav>
+  </div></header>
+  <main class="container">
+    <section class="card auth-card">
+      <h1 class="auth-title">Welcome back</h1>
+      <p class="subtitle">Log in to check news, see your history and download reports.</p>
+      {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
+      <form method="post" action="/login" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="email"><strong>Email</strong></label>
+        <input type="email" id="email" name="email" value="{{ email or '' }}"
+               autocomplete="email" required autofocus>
+        <label for="password"><strong>Password</strong></label>
+        <input type="password" id="password" name="password"
+               autocomplete="current-password" required>
+        <div class="buttons">
+          <button type="submit" class="primary">Log in</button>
+          <a class="button-link" href="/register">New here? Create an account</a>
+        </div>
+      </form>
+      <p class="small">Forgot your password? Email password reset is not
+      available in this release.</p>
+    </section>
+  </main>
+  <footer><div class="container"><p>AIML-Based Fake News Detection System · Version {{ version }}</p></div></footer>
+</body>
+</html>
