@@ -1,0 +1,24 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+# Install dependencies first so Docker can cache this layer.
+# gunicorn is the production WSGI server (not needed for local runs).
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt "gunicorn>=23"
+
+COPY . .
+
+# Run as a non-root user.
+RUN useradd --create-home appuser && chown -R appuser /app
+USER appuser
+
+ENV FLASK_ENV=production FLASK_HOST=0.0.0.0 FLASK_PORT=5000
+EXPOSE 5000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/api/v1/health', timeout=4)"
+
+# SECRET_KEY must be supplied at runtime, e.g.
+#   docker run -e SECRET_KEY=<random-32+-chars> -p 5000:5000 <image>
+CMD ["gunicorn", "run:app", "--bind", "0.0.0.0:5000", "--workers", "1", "--threads", "4", "--timeout", "60"]

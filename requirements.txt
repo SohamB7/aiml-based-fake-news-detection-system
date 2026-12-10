@@ -1,0 +1,11 @@
+# Minimum versions, not exact pins. The saved model in model/ was
+# trained with scikit-learn 1.5.1, but it loads and predicts the same
+# on newer versions (checked up to scikit-learn 1.10 / Python 3.14).
+# Exact old pins broke on Python 3.14 because those versions have no
+# ready-made wheels for it, so pip tried to build from source.
+Flask>=3.1
+scikit-learn>=1.7
+pandas>=2.2
+numpy>=1.26
+joblib>=1.4
+requests>=2.32
