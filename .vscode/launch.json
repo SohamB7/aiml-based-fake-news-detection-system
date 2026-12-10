@@ -1,0 +1,24 @@
+{
+  "configurations": [
+    {
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "name": "Run Fake News App",
+      "program": "${workspaceFolder}/run.py",
+      "request": "launch",
+      "type": "debugpy"
+    },
+    {
+      "args": [
+        "--quick"
+      ],
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "name": "Train Model (quick mode)",
+      "program": "${workspaceFolder}/train_model.py",
+      "request": "launch",
+      "type": "debugpy"
+    }
+  ],
+  "version": "0.2.0"
+}
