@@ -714,11 +714,13 @@ button:active,.button-link:active{transform:scale(.98)}
   font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
   letter-spacing:.04em}
 .password-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);
-  min-height:36px;padding:6px 12px;background:var(--surface-2);
-  border:1px solid var(--line);color:var(--muted);
-  font-size:var(--text-caption);letter-spacing:.04em;text-transform:none}
-.password-toggle:hover{color:var(--ink);background:var(--surface-2)}
-.password-toggle:active{transform:translateY(-50%) scale(.98)}
+  width:64px;min-height:36px;padding:6px 0;justify-content:center;
+  background:var(--surface-2);border:1px solid var(--line);color:var(--muted);
+  font-size:var(--text-caption);letter-spacing:.04em;text-transform:none;
+  transition:color 160ms var(--ease-in-out),background-color 160ms var(--ease-in-out);
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.password-toggle:hover{color:var(--ink);background:var(--surface-2);transform:translateY(-50%)}
+.password-toggle:active{transform:translateY(-50%)}
 .password-input[data-strength="weak"]{outline:2px solid var(--ochre);outline-offset:1px}
 .password-input[data-strength="fair"]{outline:2px solid var(--ochre);outline-offset:1px}
 .password-input[data-strength="good"]{outline:2px solid var(--green);outline-offset:1px}
