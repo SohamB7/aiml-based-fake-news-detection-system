@@ -342,6 +342,15 @@ def setup_security(app: Flask) -> None:
         if app.config.get("HSTS_ENABLED"):
             response.headers["Strict-Transport-Security"] = (
                 "max-age=31536000; includeSubDomains")
+        # Cache poisoning guard: pages/API carry session state, CSRF
+        # tokens, verdicts and host-derived canonical URLs, so a CDN
+        # must never store or replay them for another visitor. Only
+        # versioned static assets may be cached publicly.
+        if request.path.startswith("/static/"):
+            response.headers["Cache-Control"] = "public, max-age=3600"
+        else:
+            response.headers["Cache-Control"] = "private, no-store"
+            response.headers["Vary"] = "Cookie, Authorization"
         # CORS: intentionally no Access-Control-Allow-Origin header.
         return response
 

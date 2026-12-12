@@ -14,6 +14,7 @@ from a failed extraction.
 
 import io
 import re
+import time
 import zipfile
 import zlib
 import xml.etree.ElementTree as ET
@@ -29,7 +30,14 @@ _DOCX_MAX_RATIO = 100  # uncompressed:compressed per entry
 
 # PDF caps.
 _PDF_MAX_STREAMS = 100
+_PDF_MAX_PAGES = 100
 _PDF_MAX_DECOMPRESSED = 5 * 1024 * 1024
+_PDF_MAX_TEXT_CHARS = 200_000
+_PDF_TIME_BUDGET_SECONDS = 5.0
+_PDF_PAGE_RE = re.compile(rb"/Type\s*/Page(?![a-zA-Z])")
+_PDF_LIMIT_ERROR = (
+    "That PDF could not be read within safe limits. Please paste "
+    "the article text instead. No verdict was produced.")
 _PDF_ACTIVE_MARKERS = (
     b"/JavaScript", b"/JS", b"/OpenAction", b"/AA", b"/Launch",
     b"/EmbeddedFile", b"/RichMedia", b"/Encrypt",
@@ -172,7 +180,8 @@ _LITERAL_RE = re.compile(rb"\((?:\\.|[^()\\]|\([^()]*\))*\)", re.DOTALL)
 _HEX_RE = re.compile(rb"<([0-9A-Fa-f\s]{2,})>")
 
 
-def _pdf_stream_text(content: bytes) -> list[str]:
+def _pdf_stream_text(content: bytes,
+                     deadline: float | None = None) -> list[str]:
     """Text-showing operands (Tj, TJ, ', \") from one content stream."""
     pieces: list[str] = []
     # TJ arrays and Tj/'/" operands: take every literal/hex string
@@ -184,6 +193,8 @@ def _pdf_stream_text(content: bytes) -> list[str]:
         rb"|<(?P<hex>[0-9A-Fa-f\s]{2,})>\s*(?:Tj|'|\")",
         re.DOTALL)
     for match in token_re.finditer(content):
+        if deadline is not None and time.monotonic() > deadline:
+            raise TimeoutError
         if match.group("array") is not None:
             array = match.group("array")
             line = "".join(
@@ -221,6 +232,9 @@ def _hex_to_text(hex_bytes: bytes) -> str:
 
 def extract_pdf_text(raw: bytes) -> tuple[Optional[str], Optional[str]]:
     """Text of a .pdf article, or (None, error). Best-effort stdlib."""
+    deadline = time.monotonic() + _PDF_TIME_BUDGET_SECONDS
+    if len(raw) > MAX_UPLOAD_BYTES:
+        return None, _PDF_LIMIT_ERROR
     if not raw.startswith(b"%PDF-"):
         return None, ("That file does not look like a PDF. Please "
                       "upload the original .pdf, or paste the article "
@@ -231,19 +245,24 @@ def extract_pdf_text(raw: bytes) -> tuple[Optional[str], Optional[str]]:
                           "content, so it cannot be checked safely. "
                           "Please upload a plain text PDF, or paste "
                           "the article text instead.")
+    if len(_PDF_PAGE_RE.findall(raw)) > _PDF_MAX_PAGES:
+        return None, "That PDF has too many pages to check safely."
     streams = re.findall(rb"stream\r?\n(.*?)\r?\nendstream", raw,
                          re.DOTALL)
     if len(streams) > _PDF_MAX_STREAMS:
         return None, "That PDF has too many parts to check safely."
     pieces: list[str] = []
     total_decompressed = 0
+    total_text_chars = 0
     for stream in streams:
+        if time.monotonic() > deadline:
+            return None, _PDF_LIMIT_ERROR
         content = stream
         # FlateDecode streams decompress; plain streams are used as-is.
         try:
             decompressor = zlib.decompressobj()
-            inflated = decompressor.decompress(
-                stream, _PDF_MAX_DECOMPRESSED + 1)
+            remaining = _PDF_MAX_DECOMPRESSED - total_decompressed
+            inflated = decompressor.decompress(stream, remaining + 1)
             if inflated:
                 content = inflated
         except zlib.error:
@@ -253,7 +272,14 @@ def extract_pdf_text(raw: bytes) -> tuple[Optional[str], Optional[str]]:
             return None, ("That PDF expands to too much data to check "
                           "safely (possible decompression bomb).")
         if b"Tj" in content or b"TJ" in content:
-            pieces.extend(_pdf_stream_text(content))
+            try:
+                new_pieces = _pdf_stream_text(content, deadline)
+            except TimeoutError:
+                return None, _PDF_LIMIT_ERROR
+            total_text_chars += sum(len(piece) for piece in new_pieces)
+            if total_text_chars > _PDF_MAX_TEXT_CHARS:
+                return None, _PDF_LIMIT_ERROR
+            pieces.extend(new_pieces)
     text = "\n".join(piece.strip() for piece in pieces if piece.strip())
     text = re.sub(r"[ \t]+", " ", text).strip()
     # Readability gate: custom-encoded/subset fonts can yield glyph

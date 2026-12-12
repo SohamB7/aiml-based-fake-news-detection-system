@@ -4,8 +4,10 @@ WORKDIR /app
 
 # Install dependencies first so Docker can cache this layer.
 # gunicorn is the production WSGI server (not needed for local runs).
+# Exact pin: 23.0.0 is the first release fixing the HTTP request
+# smuggling issue in earlier versions; bump deliberately, not by drift.
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt "gunicorn>=23"
+RUN pip install --no-cache-dir -r requirements.txt "gunicorn==23.0.0"
 
 COPY . .
 

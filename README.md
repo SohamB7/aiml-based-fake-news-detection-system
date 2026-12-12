@@ -122,7 +122,7 @@ pip install -r requirements-dev.txt
 py -m pytest tests -v
 ```
 
-161 tests: auth/security, admin role, guest check, exact example
+166 tests: auth/security, admin role, guest check, exact example
 predictions, batch, API, Live Web Check and person verification
 (all external APIs mocked), attack regressions.
 

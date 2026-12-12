@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>AIML-Based Fake News Detection System</title>
   <meta name="description" content="Check a news story by text, link or file and see whether it looks real or fake, with confidence and live sources.">
   {% include "_seo_head.html" %}
@@ -80,7 +80,7 @@
             <textarea id="news-text" name="text" rows="8" maxlength="20000"
               placeholder="Paste the headline and a few lines of the news here...">{{ submitted_text or '' }}</textarea>
             <div class="textarea-meta">
-              <span>Longer text gives a more reliable result. Very short text is marked Uncertain.</span>
+              <span>Longer text gives a more reliable result. Very short text is marked Uncertain. <span class="shortcut-hint">Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to check.</span></span>
               <span id="char-count">0 / 20,000 characters</span>
             </div>
             <div class="buttons">

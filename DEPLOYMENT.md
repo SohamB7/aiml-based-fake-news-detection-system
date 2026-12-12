@@ -20,11 +20,11 @@ there is no separate frontend build to deploy.
 | `MAX_BATCH_ROWS` | No | `100` | Most items accepted in one batch check. |
 | `FLASK_HOST` / `FLASK_PORT` (or `PORT`) | No | `127.0.0.1` / `5000` | Bind address for `py run.py`. Hosts usually inject `PORT`. |
 | `FLASK_DEBUG` | No | `0` | Development auto-reload. Never enable in production. |
-| `TRUSTED_PROXY_COUNT` | No | `0` | Trusted reverse proxies in front of the app whose `X-Forwarded-For` may be used for rate limiting. `0` ignores the header (spoof-proof); set to the exact proxy count (e.g. `1` on Render), never higher. |
+| `TRUSTED_PROXY_COUNT` | No | `0` | Trusted reverse proxies in front of the app whose `X-Forwarded-For` may be used for rate limiting. `0` ignores the header (spoof-proof); set to the exact proxy count: `1` on Render alone, `2` with Cloudflare proxying in front of Render, never higher than the real count. |
 | `LIVE_CHECK_AUTO` | No | `1` | Automatic live web check on text/link/file checks. `0` = ML-only assessment. |
 | `PERSON_CHECK_AUTO` | No | `1` | Public-figure context card (Wikipedia/Wikidata). Needs `LIVE_CHECK_AUTO`. `0` disables it. |
 | `FACTCHECK_API_KEY` | No | unset | Optional Google Fact Check Tools API key. Server environment only: never sent to the browser, logged, or included in responses. Unset = that source is skipped gracefully; everything else still works. |
-| `SITE_URL` | No | unset (request host) | Canonical origin for SEO canonical/OG URLs, `robots.txt` and `sitemap.xml`, e.g. `https://example.com` (no trailing slash). Set it in production so URLs stay stable behind the custom domain. |
+| `SITE_URL` | No | unset (request host) | Canonical origin for SEO canonical/OG URLs, `robots.txt` and `sitemap.xml`, e.g. `https://example.com` (no trailing slash). Required in production: set it to the canonical https origin so canonical/OG URLs never come from a request Host header. |
 | `UMAMI_WEBSITE_ID` | No | unset (analytics off) | Umami analytics website id. The script tag and its CSP allowance appear only when set. |
 | `UMAMI_SCRIPT_URL` | No | `https://cloud.umami.is/script.js` | Umami script URL; change only for self-hosted Umami. Must be https or analytics stays off. |
 | `SENTRY_DSN` | No | unset (off) | Sentry error reporting, server-side only; needs `sentry-sdk` from `requirements-optional.txt`. DSN set without the SDK = warning logged, app unaffected. |
@@ -224,6 +224,34 @@ Verify each item on the deployed HTTPS URL, not only locally:
       before real users register.
 - [ ] Payments: n/a, no paid product.
 
+## Supabase row level security (required before real user data)
+
+The app connects to Postgres server-side with `DATABASE_URL` and
+enforces per-user access in code. Browser clients must never reach
+the `users` or `checks` tables through Supabase's Data API
+(PostgREST) with the public anon key or an authenticated role.
+
+Exact steps (operator does this in Supabase; nothing here connects
+to production for you):
+
+1. Deploy/start the app once against the Supabase database so the
+   `users` and `checks` tables are created.
+2. In the Supabase dashboard open **SQL Editor**, paste the whole
+   contents of `supabase-rls.sql` from the project root, and run it.
+   It is idempotent, so re-running it is safe.
+3. Confirm the verification queries at the end of the script show
+   `rowsecurity = true` for both tables and no policies for
+   `anon`/`authenticated`.
+4. In **Table Editor**, confirm both tables show RLS enabled. Do
+   not add permissive policies, and do not expose the service-role
+   key or `DATABASE_URL` to the browser.
+
+The script enables RLS with no public policies, revokes table and
+sequence grants from `anon`/`authenticated`, sets
+`security_invoker = true` on any public-schema view (PostgreSQL
+15+), and revokes default Data API grants for future tables. The
+app's own server-side connection keeps working.
+
 ## Free deployment, step by step (Render + Supabase, Rs 0)
 
 1. Push this project to a GitHub repository (never commit `.env`).
@@ -231,9 +259,9 @@ Verify each item on the deployed HTTPS URL, not only locally:
 3. On Render: New, Web Service, connect the GitHub repository, choose Docker runtime (the included `Dockerfile` and `render.yaml` are used). Free plan.
 4. Environment variables on Render: `FLASK_ENV=production`, `SECRET_KEY` (long random, generate value), `DATABASE_URL` (Supabase string, server-side only), `TRUSTED_PROXY_COUNT=1`, optional `ADMIN_EMAILS` (team member emails), optional `FACTCHECK_API_KEY`, `UMAMI_WEBSITE_ID`, `SENTRY_DSN`.
 5. Make sure `psycopg` is installed for Postgres: add `requirements-optional.txt` install to the Dockerfile line, or deploy with SQLite only for a throwaway demo (accounts/history are lost on restart on Render free).
-6. Health check path: `/api/v1/health`. Start command is in the Dockerfile: `gunicorn run:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 60`. For a non-Docker Python service use Build `pip install -r requirements.txt gunicorn` and that start command.
-7. Deploy. Open the `onrender.com` URL on desktop and on your phone browser. First hit after idle sleep takes about a minute on free tier.
-8. Optional custom domain via Cloudflare DNS (domain registration is the only paid part), then set `SITE_URL`, verify Google Search Console and submit `/sitemap.xml`.
+6. Health check path: `/api/v1/health`. Start command is in the Dockerfile: `gunicorn run:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 60`. For a non-Docker Python service use Build `pip install -r requirements.txt "gunicorn==23.0.0"` (exact pin, same as the Dockerfile) and that start command.
+7. Deploy. Open the `onrender.com` URL on desktop and on your phone browser. First hit after idle sleep takes about a minute on free tier. Then run `supabase-rls.sql` in the Supabase SQL Editor (see the RLS section above) before any real user registers.
+8. Optional custom domain via Cloudflare DNS (domain registration is the only paid part), then set `SITE_URL=https://your-domain` (required in production so canonical/OG URLs never come from a request Host header), verify Google Search Console and submit `/sitemap.xml`. If Cloudflare proxying is on, set `TRUSTED_PROXY_COUNT=2` (Cloudflare + Render); Render alone is `1`. Never set it higher than the real proxy count.
 
 Phone test without deployment: run `FLASK_HOST=0.0.0.0 py run.py` on laptop, phone on same WiFi opens `http://<laptop-IP>:5000`. Local network only, never expose this to the internet, stop it after testing.
 

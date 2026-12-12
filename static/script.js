@@ -17,6 +17,13 @@ function updateCharCount() {
 }
 textBox.addEventListener("input", updateCharCount);
 updateCharCount();
+// Shortcut hint shown under the claim box.
+textBox.addEventListener("keydown", function (event) {
+  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+    event.preventDefault();
+    form.requestSubmit();
+  }
+});
 
 // Tabs: paste text OR fetch from a URL.
 var tabText = document.getElementById("tab-text");
@@ -483,8 +490,23 @@ function refreshPanels() {
     document.getElementById("stat-real").textContent = s.real_count;
   }).catch(function () { /* stats are decorative; ignore offline errors */ });
 
+  var historyList = document.getElementById("history-list");
+  historyList.setAttribute("aria-busy", "true");
+  historyList.replaceChildren();
+  for (var i = 0; i < 3; i++) {
+    var skeleton = document.createElement("div");
+    skeleton.className = "skeleton-row";
+    skeleton.setAttribute("aria-hidden", "true");
+    ["mid", "", "short"].forEach(function (size) {
+      var line = document.createElement("div");
+      line.className = "skeleton-line" + (size ? " " + size : "");
+      skeleton.appendChild(line);
+    });
+    historyList.appendChild(skeleton);
+  }
   fetch("/api/v1/history").then(function (r) { return r.json(); }).then(function (data) {
     var list = document.getElementById("history-list");
+    list.removeAttribute("aria-busy");
     list.innerHTML = "";
     if (!data.history.length) {
       list.innerHTML = '<p class="small">No checks yet. <a href="#analyzer">Check your first news story</a>.</p>';
@@ -513,8 +535,9 @@ function refreshPanels() {
       list.appendChild(row);
     });
   }).catch(function () {
-    document.getElementById("history-list").innerHTML =
-      '<p class="small">History could not be loaded.</p>';
+    var list = document.getElementById("history-list");
+    list.removeAttribute("aria-busy");
+    list.innerHTML = '<p class="small">History could not be loaded.</p>';
   });
 }
 // Batch file check.

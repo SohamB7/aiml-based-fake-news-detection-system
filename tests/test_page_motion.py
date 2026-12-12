@@ -22,3 +22,7 @@ def test_page_switch_animation_all_pages():
         html = (ROOT / "templates" / page).read_text(encoding="utf-8")
         assert '<main class="container">' in html
         assert "filename='style.css'" in html
+        assert "viewport-fit=cover" in html
+    assert "@view-transition { navigation: auto; }" in css
+    assert "env(safe-area-inset-left)" in css
+    assert ".skeleton-line" in css
