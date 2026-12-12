@@ -1,0 +1,132 @@
+"""Launch stack: robots/sitemap, SEO meta, optional Umami/Sentry.
+
+Run: py -m pytest tests/test_launch.py -v
+Everything must work with no launch env vars set (the default).
+"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from app import create_app  # noqa: E402
+from app.launch import init_sentry, umami_settings  # noqa: E402
+
+UMAMI_ID = "123e4567-e89b-12d3-a456-426614174000"
+
+
+def make_client(tmp_path, **overrides):
+    config = {"DATABASE_PATH": str(tmp_path / "test-history.db")}
+    config.update(overrides)
+    return create_app("testing", config).test_client()
+
+
+def test_robots_txt(tmp_path):
+    response = make_client(tmp_path).get("/robots.txt")
+    assert response.status_code == 200
+    assert response.mimetype == "text/plain"
+    body = response.get_data(as_text=True)
+    assert "User-agent: *" in body
+    assert "Disallow: /admin" in body
+    assert "Disallow: /api/" in body
+    assert "Sitemap: http://localhost/sitemap.xml" in body
+
+
+def test_sitemap_lists_public_pages_only(tmp_path):
+    response = make_client(tmp_path).get("/sitemap.xml")
+    assert response.status_code == 200
+    assert "xml" in response.mimetype
+    body = response.get_data(as_text=True)
+    for path in ("/", "/about", "/privacy", "/terms"):
+        assert f"<loc>http://localhost{path}</loc>" in body
+    for path in ("/admin", "/login", "/register", "/change-password"):
+        assert path not in body
+
+
+def test_site_url_drives_canonical_robots_and_sitemap(tmp_path):
+    client = make_client(tmp_path, SITE_URL="https://news.example.com/")
+    home = client.get("/").get_data(as_text=True)
+    assert ('<link rel="canonical" '
+            'href="https://news.example.com/">') in home
+    assert "Sitemap: https://news.example.com/sitemap.xml" in (
+        client.get("/robots.txt").get_data(as_text=True))
+    assert "<loc>https://news.example.com/about</loc>" in (
+        client.get("/sitemap.xml").get_data(as_text=True))
+
+
+def test_seo_meta_on_public_page(tmp_path):
+    body = make_client(tmp_path).get("/about").get_data(as_text=True)
+    assert '<link rel="canonical" href="http://localhost/about">' in body
+    assert 'property="og:title"' in body
+    assert 'property="og:description"' in body
+    assert 'property="og:url" content="http://localhost/about"' in body
+    assert 'name="twitter:card" content="summary_large_image"' in body
+    assert 'name="robots" content="noindex' not in body
+
+
+def test_auth_pages_are_noindex(tmp_path):
+    client = make_client(tmp_path)
+    for path in ("/login", "/register"):
+        body = client.get(path).get_data(as_text=True)
+        assert 'name="robots" content="noindex, nofollow"' in body
+
+
+def test_no_analytics_or_verification_when_env_unset(tmp_path):
+    response = make_client(tmp_path).get("/")
+    body = response.get_data(as_text=True)
+    assert "umami" not in body.lower()
+    assert "google-site-verification" not in body
+    csp = response.headers["Content-Security-Policy"]
+    assert "script-src 'self';" in csp
+    assert "connect-src 'self';" in csp
+    assert "http" not in csp  # no third-party origin allowed
+
+
+def test_umami_script_and_csp_when_configured(tmp_path):
+    client = make_client(tmp_path, UMAMI_WEBSITE_ID=UMAMI_ID)
+    response = client.get("/")
+    body = response.get_data(as_text=True)
+    assert 'src="https://cloud.umami.is/script.js"' in body
+    assert f'data-website-id="{UMAMI_ID}"' in body
+    csp = response.headers["Content-Security-Policy"]
+    assert "script-src 'self' https://cloud.umami.is;" in csp
+    assert "connect-src 'self' https://cloud.umami.is;" in csp
+
+
+def test_umami_malformed_config_disables_analytics():
+    # Bad id or non-https script URL: no tag, no CSP widening.
+    assert umami_settings({"UMAMI_WEBSITE_ID": 'x"><script>'}) is None
+    assert umami_settings({
+        "UMAMI_WEBSITE_ID": UMAMI_ID,
+        "UMAMI_SCRIPT_URL": "http://cloud.umami.is/script.js",
+    }) is None
+    assert umami_settings({}) is None
+    settings = umami_settings({
+        "UMAMI_WEBSITE_ID": UMAMI_ID,
+        "UMAMI_SCRIPT_URL": "https://stats.example.com/script.js",
+    })
+    assert settings["origin"] == "https://stats.example.com"
+
+
+def test_google_site_verification_meta_when_set(tmp_path):
+    client = make_client(
+        tmp_path, GOOGLE_SITE_VERIFICATION="test-token-123")
+    body = client.get("/").get_data(as_text=True)
+    assert ('name="google-site-verification" '
+            'content="test-token-123"') in body
+
+
+def test_whatsapp_share_link_uses_canonical_url(tmp_path):
+    client = make_client(tmp_path, SITE_URL="https://news.example.com")
+    body = client.get("/").get_data(as_text=True)
+    assert "https://wa.me/?text=" in body
+    # Jinja's urlencode encodes the colon but keeps slashes; either
+    # form is a valid wa.me text parameter.
+    assert "https%3A//news.example.com/" in body
+    assert 'rel="noopener noreferrer"' in body
+
+
+def test_sentry_off_without_dsn(tmp_path):
+    app = create_app("testing", {
+        "DATABASE_PATH": str(tmp_path / "test-history.db")})
+    assert init_sentry(app) is False

@@ -10,6 +10,11 @@ URL_PATTERN = re.compile(r"https?://\S+|www\.\S+")
 NON_WORD_PATTERN = re.compile(r"[^a-z0-9\s]")
 WHITESPACE_PATTERN = re.compile(r"\s+")
 
+# Uncertainty routing: short claims and near-50/50 scores carry too little
+UNCERTAIN_LOW = 35.0
+UNCERTAIN_HIGH = 65.0
+SHORT_TEXT_WORDS = 25
+
 
 def clean_text(raw_text: Any) -> str:
     """Lowercase the text and remove URLs, punctuation and extra spaces."""
@@ -101,10 +106,16 @@ def predict_news(predictor: Predictor, raw_text: Any,
     if not predictor.loaded:
         return None, predictor.error or "Model is not loaded."
 
-    if raw_text is None or not str(raw_text).strip():
+    # News text is untrusted data only: it is cleaned and fed to the
+    if not isinstance(raw_text, str) or not raw_text.strip():
         return None, "Please paste some news text first."
+    if isinstance(max_text_length, bool) \
+            or not isinstance(max_text_length, int) \
+            or max_text_length < 1:
+        max_text_length = 20000
+    max_text_length = min(max_text_length, 100000)
 
-    raw_text = str(raw_text).strip()
+    raw_text = raw_text.strip()
     if len(raw_text) > max_text_length:
         return None, (
             "This text is too long. Please paste at most %s characters "
@@ -145,6 +156,25 @@ def predict_news(predictor: Predictor, raw_text: Any,
         verdict, verdict_label, confidence = (
             "real", "Likely Real", real_probability)
 
+    word_count = len(raw_text.split())
+    uncertain = (
+        word_count < SHORT_TEXT_WORDS
+        or UNCERTAIN_LOW <= fake_probability <= UNCERTAIN_HIGH
+    )
+    if uncertain:
+        verdict_label = "Uncertain"
+    uncertainty_reason = None
+    if word_count < SHORT_TEXT_WORDS:
+        uncertainty_reason = (
+            "Short text: too little writing style to judge confidently. "
+            "Live sources are checked automatically below."
+        )
+    elif uncertain:
+        uncertainty_reason = (
+            "The model score is close to 50/50. "
+            "Live sources are checked automatically below."
+        )
+
     fake_words, real_words = top_words(predictor, features)
 
     result = {
@@ -154,6 +184,9 @@ def predict_news(predictor: Predictor, raw_text: Any,
         "fake_probability": round(fake_probability, 2),
         "real_probability": round(real_probability, 2),
         "model": "logistic_regression",
+        "uncertain": uncertain,
+        "needs_live_check": uncertain,
+        "uncertainty_reason": uncertainty_reason,
         "top_fake_words": fake_words,
         "top_real_words": real_words,
         "stats": text_stats(raw_text),

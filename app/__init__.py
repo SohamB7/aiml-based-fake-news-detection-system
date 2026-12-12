@@ -6,14 +6,16 @@ import secrets
 from logging.handlers import RotatingFileHandler
 from typing import Any, Optional
 
-from flask import Flask, Response, jsonify, request
+import click
+from flask import Flask, Response, jsonify, render_template, request
 
 from app.blueprints.api import make_api_blueprint
 from app.blueprints.pages import pages_bp
-from app.config import BASE_DIR, CONFIGS, load_env_file
+from app.constants import APP_VERSION
+from app.config import BASE_DIR, CONFIGS, bounded_int, load_env_file
 from app.ml.model_loader import Predictor
 from app.security import setup_security
-from app.services import auth, history
+from app.services import auth, db, history, live_check
 
 __all__ = ["create_app"]
 
@@ -45,7 +47,13 @@ def _register_error_handlers(app: Flask) -> None:
     def not_found(error: Any):
         if request.path.startswith("/api/"):
             return api_error("That API endpoint does not exist.", 404)
-        return "Page not found. Go back to the home page.", 404
+        return render_template("404.html", version=APP_VERSION), 404
+
+    @app.errorhandler(403)
+    def forbidden(error: Any):
+        if request.path.startswith("/api/"):
+            return api_error("Admin access is required.", 403)
+        return "Forbidden. Admin access is required.", 403
 
     @app.errorhandler(405)
     def method_not_allowed(error: Any):
@@ -54,9 +62,25 @@ def _register_error_handlers(app: Flask) -> None:
                 "That method is not allowed for this endpoint.", 405)
         return "Method not allowed.", 405
 
+    @app.errorhandler(400)
+    def bad_request(error: Any):
+        # Malformed JSON / oversized form fields land here: answer
+        # cleanly instead of leaking a stack trace or hanging.
+        if request.path.startswith("/api/"):
+            return api_error("That request could not be read.", 400)
+        return "Bad request. Please go back and try again.", 400
+
     @app.errorhandler(413)
     def too_large(error: Any):
         return api_error("The submitted data is too large.", 413)
+
+    @app.errorhandler(429)
+    def too_many(error: Any):
+        if request.path.startswith("/api/"):
+            return api_error(
+                "Too many requests. Please wait a moment and try again.",
+                429)
+        return "Too many requests. Please wait and try again.", 429
 
     @app.errorhandler(500)
     def server_error(error: Any):
@@ -85,12 +109,51 @@ def create_app(config_name: Optional[str] = None,
             f"{sorted(CONFIGS)}."
         )
     app.config.from_object(CONFIGS[config_name])
+    if config_name == "testing":
+        live_check.clear_cache()  # no cached search leaks across tests
     if overrides:
         app.config.update(overrides)
+    if not overrides or "ADMIN_EMAILS" not in overrides:
+        # Re-read the seed at startup so the server environment (or a
+        # local .env loaded above) is the source, not import time.
+        # Testing keeps its empty default unless a test opts in.
+        if config_name != "testing":
+            app.config["ADMIN_EMAILS"] = os.environ.get(
+                "ADMIN_EMAILS", "")
+
+    # Numeric limits are re-bounded after overrides so a negative or
+    for key, default, minimum, maximum in (
+            ("JWT_EXPIRY_SECONDS", 3600, 1, 24 * 3600),
+            ("MAX_TEXT_LENGTH", 20000, 1, 100000),
+            ("MAX_CONTENT_LENGTH", 1024 * 1024, 1, 5 * 1024 * 1024),
+            ("MAX_BATCH_ROWS", 100, 1, 1000),
+            ("REMEMBER_ME_LIFETIME", 7 * 24 * 3600, 3600, 30 * 24 * 3600),
+            ("SESSION_IDLE_TIMEOUT", 1800, 60, 24 * 3600),
+            ("TRUSTED_PROXY_COUNT", 0, 0, 5)):
+        app.config[key] = bounded_int(
+            app.config.get(key, default), default, minimum, maximum)
+    # X-Forwarded-For is honoured ONLY when the operator declares how
+    trusted_proxies = app.config["TRUSTED_PROXY_COUNT"]
+    if trusted_proxies:
+        from werkzeug.middleware.proxy_fix import ProxyFix
+
+        app.wsgi_app = ProxyFix(  # type: ignore[method-assign]
+            app.wsgi_app, x_for=trusted_proxies,
+            x_proto=trusted_proxies, x_host=0, x_port=0, x_prefix=0)
 
     secret_key = app.config.get("SECRET_KEY")
     if config_name == "production":
-        if not secret_key or len(secret_key) < 32 or secret_key.startswith("change-me"):
+        # The SECRET_KEY signs both session cookies and JWTs: a short,
+        # guessable or placeholder value makes both forgeable.
+        weak_markers = ("change-me", "changeme", "secret", "password",
+                        "example", "default",
+                        "your-", "replace", "placeholder", "12345")
+        lowered = secret_key.lower() if isinstance(secret_key, str) else ""
+        if (not isinstance(secret_key, str)
+                or len(secret_key.strip()) < 32
+                or secret_key.strip() != secret_key
+                or len(set(secret_key)) < 10
+                or any(marker in lowered for marker in weak_markers)):
             raise RuntimeError(
                 "SECRET_KEY must be set to a random value of at least "
                 "32 characters in production."
@@ -102,14 +165,25 @@ def create_app(config_name: Optional[str] = None,
 
     _setup_logging(app)
 
+    # Optional Sentry (SENTRY_DSN + optional sentry-sdk); no-op when
+    # unset, warning-only when the SDK is missing. See app/launch.py.
+    from app.launch import init_sentry
+
+    init_sentry(app)
+
     # Load the trained model once; routes reach it via app.extensions.
     predictor = Predictor(app.config["MODEL_DIR"])
     app.extensions["predictor"] = predictor
     if predictor.error:
         app.logger.warning("Model not loaded: %s", predictor.error)
 
-    history.init_db(app.config["DATABASE_PATH"])
-    auth.init_users_table(app.config["DATABASE_PATH"])
+    database_url = app.config.get("DATABASE_URL")
+    url_error = db.validate_database_url(database_url)
+    if url_error:
+        raise ValueError(url_error)
+    db_target = database_url or app.config["DATABASE_PATH"]
+    history.init_db(db_target)
+    auth.init_users_table(db_target)
     setup_security(app)
 
     # Pages, canonical versioned API, and the legacy /api alias.
@@ -120,4 +194,35 @@ def create_app(config_name: Optional[str] = None,
                            url_prefix="/api")
 
     _register_error_handlers(app)
+    _register_admin_cli(app, db_target)
     return app
+
+
+def _register_admin_cli(app: Flask, db_target: str) -> None:
+    """Operator commands: flask promote-admin / demote-admin <email>.
+
+    Run where the server runs, for example:
+        FLASK_APP=run.py flask promote-admin member@example.com
+    The account must already exist (register first). This and the
+    ADMIN_EMAILS seed are the only ways to grant the admin role.
+    """
+
+    @app.cli.command("promote-admin")
+    @click.argument("email")
+    def promote_admin(email: str) -> None:
+        """Grant admin to an existing account by email."""
+        if auth.set_admin(db_target, email, True):
+            click.echo(f"Admin granted to {email.strip().lower()}")
+        else:
+            raise click.ClickException(
+                "No account with that email. Register first, "
+                "then promote.")
+
+    @app.cli.command("demote-admin")
+    @click.argument("email")
+    def demote_admin(email: str) -> None:
+        """Remove admin from an existing account by email."""
+        if auth.set_admin(db_target, email, False):
+            click.echo(f"Admin removed from {email.strip().lower()}")
+        else:
+            raise click.ClickException("No account with that email.")

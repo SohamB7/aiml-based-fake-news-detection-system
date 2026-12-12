@@ -1,0 +1,20 @@
+# Render Blueprint: one Docker web service (see DEPLOYMENT.md).
+# The filesystem is ephemeral on Render, so for real use add a
+# PostgreSQL database and set DATABASE_URL (plus psycopg from
+# requirements-optional.txt in the image).
+services:
+  - type: web
+    name: aiml-fake-news-detection
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      # - key: DATABASE_URL
+      #   fromDatabase:
+      #     name: fake-news-db
+      #     property: connectionString

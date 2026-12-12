@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>About - AIML-Based Fake News Detection</title>
+  <meta name="description" content="About the AIML-Based Fake News Detection System: objective, problem, methodology, datasets, modules, tech stack, evaluation, limitations and team.">
+  {% include "_seo_head.html" %}
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='ui.js') }}"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container masthead">
+      <div class="edition-line">
+        <span>Pune</span>
+        <span data-dateline>News check</span>
+        <span>Fact Check Edition</span>
+      </div>
+      <a class="wordmark" href="/" aria-label="Home">AIML-Based Fake News Detection</a>
+      <div class="nav-rule">
+        <nav aria-label="Page sections">
+          <a href="/">Check news</a>
+          <a href="/about" aria-current="page">About</a>
+          {% if is_admin %}<a href="/admin">Admin</a>{% endif %}
+          <span class="status-badge" id="api-status" role="status">Checking model…</span>
+          {% if is_logged_in %}
+          <form method="post" action="/logout" class="logout-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="nav-button">Log out ({{ current_user_name }})</button>
+          </form>
+          {% else %}
+          <a href="/login">Log in</a>
+          <a href="/register">Create account</a>
+          {% endif %}
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <h1>About this system</h1>
+      <p class="subtitle">
+        This page explains the project. The home page stays simple:
+        paste news, get a verdict and confidence, then check live
+        sources.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>Objective</h2>
+      <p>
+        To build a web system that helps a reader judge whether a news
+        article looks real or fake before sharing it. The system gives
+        a clear verdict with a confidence value, shows the words that
+        influenced the result, and lets the reader cross-check the
+        story against live coverage from trusted outlets and
+        fact-checkers.
+      </p>
+      <h3>Problem statement</h3>
+      <p>
+        Fake news spreads faster than corrections. A forwarded message
+        or a copied article rarely carries its source, date or author,
+        and checking every claim by hand takes time most readers do
+        not have. Existing fact-checks cover only a small share of
+        what circulates. There is a need for a quick first check that
+        a non-expert can use, that is honest about uncertainty, and
+        that points the reader to live evidence instead of pretending
+        to be the final word.
+      </p>
+      <h3>Scope</h3>
+      <ul class="limit-list">
+        <li>English-language news text: pasted articles, public article
+        links and batch files of news items.</li>
+        <li>A writing-style verdict (Likely Real, Likely Fake or
+        Uncertain) with confidence and word-level explanation.</li>
+        <li>Live Web Check for current stories, plus per-user history,
+        feedback and downloadable reports.</li>
+        <li>Out of scope: images, video and audio verification, and
+        languages other than English.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>How the system works</h2>
+      <ol class="steps">
+        <li><strong>Dataset</strong><span>Labelled fake and real news
+        articles are collected and split into training and held-out
+        test sets.</span></li>
+        <li><strong>Clean</strong><span>Text is lowercased and URLs,
+        punctuation and extra spaces are removed, exactly as during
+        training.</span></li>
+        <li><strong>TF-IDF</strong><span>Cleaned text becomes numeric
+        features: single words and two-word phrases, weighted by how
+        distinctive each one is.</span></li>
+        <li><strong>Logistic Regression</strong><span>The classifier
+        estimates the probability of real and fake. The larger
+        probability becomes the verdict, with its confidence.</span></li>
+        <li><strong>Verdict and live sources</strong><span>Short or
+        borderline input is labelled Uncertain. Live Web Check then
+        searches current coverage as separate evidence.</span></li>
+      </ol>
+      <p>
+        Explainability is built in, not added later. Each word's
+        contribution is its TF-IDF value multiplied by the model
+        weight, so the result page can list the words pushing towards
+        fake and towards real. Uncertainty is stated in words, not
+        colour alone: a short claim or a score close to 50/50 is
+        routed to live verification instead of getting a confident
+        label.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>Modules and features</h2>
+      <div class="info-columns">
+        <article>
+          <h3>News analyzer</h3>
+          <p>Paste text and get a verdict, confidence, probability
+          split and the influential words. Guests can check text, a news link or an article file without an account; nothing is saved for guests. Login saves history.</p>
+        </article>
+        <article>
+          <h3>URL and batch checks</h3>
+          <p>Logged-in users can fetch a public article link for
+          analysis, or upload a .txt or .csv file to check up to 100
+          news items at once and download the results.</p>
+        </article>
+        <article>
+          <h3>Unified result dashboard</h3>
+          <p>After a text, link or article-file check, one result
+          overview brings together the verdict and confidence,
+          linguistic signals, source and domain counts from live
+          coverage, the cross-reference assessment, and the words
+          explained by their TF-IDF and Logistic Regression
+          coefficients. It summarises the evidence already produced
+          by this system; detailed sources remain below it. The
+          dashboard covers news text and its live sources. It does
+          not inspect images, video or audio.</p>
+        </article>
+        <article>
+          <h3>Live Web Check</h3>
+          <p>Searches live coverage from trusted outlets and
+          fact-checkers for the same story. When a public figure is
+          named, a small person card copied from Wikipedia/Wikidata
+          snippets (with links) shows who the claim is about. It is
+          shown as separate evidence and never changes the model
+          verdict.</p>
+        </article>
+        <article>
+          <h3>Accounts and history</h3>
+          <p>Registration, login with remember-me, change password,
+          saved check history, correct/incorrect feedback and
+          downloadable reports, private to each account.</p>
+        </article>
+        <article>
+          <h3>JSON API</h3>
+          <p>A versioned API mirrors the web features for programmatic
+          use, with session or token authentication, rate limiting
+          and a public health endpoint.</p>
+        </article>
+        <article>
+          <h3>Security</h3>
+          <p>CSRF protection, hashed passwords, login lockout, rate
+          limits, strict content security policy and safe handling of
+          user text throughout.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Datasets and honest coverage</h2>
+      <p>
+        A model is only as broad as the articles it was shown. This
+        project trains and evaluates on labelled news datasets, and
+        each one covers a different kind of writing.
+      </p>
+      <div class="info-columns">
+        <article>
+          <h3>ISOT</h3>
+          <p>Full-length fake and real news articles. This is the
+          closest match to checking a pasted article, so held-out
+          ISOT performance is the main test measure.</p>
+          <p class="small">Coverage limit: mostly older,
+          English-language, article-length political news.</p>
+        </article>
+        <article>
+          <h3>WELFake</h3>
+          <p>A wider collection of fake and real articles from
+          several sources, used as an honesty check on articles and
+          outlets the model never trained on. Scores on unseen
+          sources are the realistic figure to keep in mind.</p>
+          <p class="small">Coverage limit: still article-length text,
+          not headlines or forwards.</p>
+        </article>
+        <article>
+          <h3>LIAR</h3>
+          <p>Short political statements with fact-check ratings. One
+          sentence carries almost no writing style, so behaviour on
+          text this short is weak and near chance.</p>
+          <p class="small">That weakness is designed into the
+          product: short input is labelled Uncertain and routed to
+          Live Web Check.</p>
+        </article>
+      </div>
+      <p class="small">
+        No dataset covers today's news. Training data ends where it
+        ends, so a current story is judged on writing style alone
+        unless it is cross-checked live.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>Tech stack</h2>
+      <table>
+        <tr><th>Layer</th><th>Technology</th><th>Used for</th></tr>
+        <tr><td>Frontend</td><td>HTML, CSS, vanilla JavaScript</td><td>Check page, result view, theme follows device setting, no external CDN</td></tr>
+        <tr><td>Backend</td><td>Python, Flask</td><td>Page routes, JSON API, sessions and security controls</td></tr>
+        <tr><td>Machine learning</td><td>scikit-learn, TF-IDF, Logistic Regression</td><td>Text features, classification, word-level explanation</td></tr>
+        <tr><td>Data handling</td><td>pandas, NumPy, joblib</td><td>Dataset preparation and saved model files</td></tr>
+        <tr><td>Database</td><td>SQLite, optional PostgreSQL</td><td>Accounts, check history and feedback</td></tr>
+        <tr><td>Live sources</td><td>Web search over trusted outlets and fact-checkers</td><td>Current-news evidence beside the verdict</td></tr>
+        <tr><td>Testing</td><td>pytest</td><td>Application, guest-flow and security tests</td></tr>
+        <tr><td>Deployment</td><td>Docker, Render configuration</td><td>Reproducible local and hosted runs</td></tr>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Evaluation</h2>
+      <p>
+        Candidate classifiers are compared on the same held-out test
+        split and with cross-validation on the training split, using
+        accuracy, precision, recall and F1 score, and the production
+        model is selected on that basis. The confusion matrix is
+        inspected so both kinds of mistake are visible: real news
+        flagged as fake, and fake news passed as real.
+      </p>
+      <p>
+        Test figures from the training source flatter every model, so
+        evaluation also covers unseen-source articles and short
+        claims, where performance is honestly weaker. That gap is
+        why the product labels short and borderline input Uncertain
+        and offers Live Web Check, instead of reporting one headline
+        number as if it applied to every story.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>Limitations</h2>
+      <ul class="limit-list">
+        <li><strong>Style, not facts.</strong> The model learns writing
+        patterns from its training data. It cannot know whether a
+        claim is true. A well-written fake can fool it, and an
+        unusually written real story can be flagged.</li>
+        <li><strong>Short text is weak evidence.</strong> A headline, a
+        forward or a one-line claim gives little signal, which is why
+        such input is labelled Uncertain.</li>
+        <li><strong>Live Web Check is evidence, not proof.</strong>
+        Finding coverage supports a story; finding none does not
+        prove it false. The story may be new, local, or not indexed
+        yet.</li>
+        <li><strong>Always verify before sharing.</strong> For anything
+        important, confirm with a trusted source. This system is a
+        prompt to check, not the final word.</li>
+      </ul>
+      <h3>Future scope</h3>
+      <ul class="limit-list">
+        <li>Retraining on newer and more diverse labelled data,
+        including regional and non-political news.</li>
+        <li>Support for more languages, starting with Hindi and
+        Marathi news text.</li>
+        <li>Source-credibility signals and claim-level matching
+        against published fact-checks.</li>
+        <li>Image and video verification for forwarded media, and a
+        browser extension for one-click checks.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h3 id="corrections">Corrections</h3>
+      <p>
+        Found an error in a result? Use the correct/incorrect buttons on
+        the result when logged in, or contact the team that operates
+        this deployment. Corrections are marked as an update with the
+        date; a stored verdict is never changed silently.
+      </p>
+      <p class="small">Corrections log: no corrections recorded yet.</p>
+    </section>
+
+    <section class="card">
+      <h2>Frequently asked questions</h2>
+      <h3>Do I need an account to check news?</h3>
+      <p>No. Guests can check text, a link or an article file and
+      nothing is saved. An account adds saved history, feedback and
+      higher limits.</p>
+      <h3>What does the confidence percentage mean?</h3>
+      <p>It is the model estimate for the verdict, based on writing
+      patterns in its training data. It is a signal, not proof that
+      a story is true or false.</p>
+      <h3>Why did my short claim come back Uncertain?</h3>
+      <p>A headline or one-line claim carries little writing signal,
+      so the system routes it to live source checking instead of
+      guessing from style alone.</p>
+      <h3>Is the news I paste stored?</h3>
+      <p>Guest checks are not saved. Logged-in checks are stored in
+      your own history so you can review them; see the
+      <a href="/privacy">Privacy Policy</a> for details.</p>
+      <h3>What if the verdict is wrong?</h3>
+      <p>Logged-in users can mark a result correct or incorrect.
+      That feedback is reviewed by the team before any retraining;
+      a stored verdict is never changed silently. See
+      <a href="/about#corrections">Corrections</a>.</p>
+      <h3>Which files can I upload?</h3>
+      <p>A single article as .txt, .pdf or .docx, or a .csv batch
+      with one article per row. Uploads are size and type checked
+      before any text is read.</p>
+    </section>
+
+    <section class="card">
+      <h2>Team and guide</h2>
+      <table>
+        <tr><th>Name</th><th>Role</th></tr>
+        <tr><td>Soham Santosh Bankar</td><td>Team lead, integration and report</td></tr>
+        <tr><td>Abhijit Rohidas Gadade</td><td>Data collection, preprocessing and literature</td></tr>
+        <tr><td>Sanket Arvind Khandagale</td><td>Models and evaluation</td></tr>
+        <tr><td>Sarthak Dattatray Zagare</td><td>Frontend, testing and documentation</td></tr>
+        <tr><td>Dr. G. G. Taware</td><td>Project guide</td></tr>
+      </table>
+      <p class="small">The four team members are the intended admins
+      of this system. Admin access is granted on the server only,
+      through the ADMIN_EMAILS setting or an operator command, so no
+      admin email or password is built into the code. Admins see
+      registered users, site totals and the feedback queue; every
+      other account is a normal user.</p>
+      <div class="buttons">
+        <a class="button-link primary-link" href="/">Check news</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container colophon">
+      <p class="colophon-name">AIML-Based Fake News Detection</p>
+      <p>© 2026 AIML-Based Fake News Detection System · Version {{ version }}</p>
+      <p><a href="/">Check news</a> · <a href="/about">About</a> ·
+      <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms</a></p>
+      <p class="colophon-note">A verdict is a signal, not proof. Verify before sharing.</p>
+      {% include "_share.html" %}
+    </div>
+  </footer>
+</body>
+</html>

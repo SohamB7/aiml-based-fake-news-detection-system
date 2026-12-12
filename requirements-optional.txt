@@ -1,0 +1,10 @@
+# Optional dependencies: only needed for the features below.
+# The app runs fully without this file (SQLite default, JWT signing
+# is implemented with the standard library).
+#
+# PostgreSQL support via DATABASE_URL (see DEPLOYMENT.md):
+psycopg[binary]>=3.1
+# Sentry error reporting via SENTRY_DSN (see DEPLOYMENT.md).
+# Without this package the app runs normally and only logs a warning
+# if SENTRY_DSN is set.
+sentry-sdk[flask]>=2.0

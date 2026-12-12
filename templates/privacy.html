@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy Policy - AIML-Based Fake News Detection</title>
+  <meta name="description" content="Privacy Policy for the AIML-Based Fake News Detection System: what data is stored and how it is used.">
+  {% include "_seo_head.html" %}
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='ui.js') }}"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container masthead">
+      <div class="edition-line">
+        <span>Pune</span>
+        <span data-dateline>News check</span>
+        <span>Fact Check Edition</span>
+      </div>
+      <a class="wordmark" href="/" aria-label="Home">AIML-Based Fake News Detection</a>
+      <div class="nav-rule">
+        <nav aria-label="Page sections">
+          <a href="/">Check news</a>
+          <a href="/about">About</a>
+          <a href="/terms">Terms</a>
+        </nav>
+      </div>
+    </div>
+  </header>
+  <main class="container">
+    <section class="card article-card">
+      <h1>Privacy Policy</h1>
+      <p class="lede">This system stores your name, email address and a secure hash of your password so you can log in. Passwords are never stored in plain text.</p>
+      <p>News checks you run are saved to your private history, linked to your account, so you can view statistics and download reports. Other users cannot see your history.</p>
+      <p>When you use Live Web Check, search keywords from the submitted text are sent to a public search engine to find related coverage. Your account details are not sent.</p>
+      <p>No advertising trackers are used. No data is sold. To remove your data, contact the team that operates this deployment.</p>
+    <h2>Data minimisation and purpose</h2><p>We collect only name, email, password hash and your saved checks, used only to provide login, history, statistics and reports. Guest checks are not saved.</p>
+<h2>Your rights</h2><p>Under the DPDP Act 2023 you may request access, correction, erasure and grievance redressal, and withdraw consent. Contact the operating team through the About page. No contact address is published here until the operator adds a real one.</p>
+<h2>Retention and security</h2><p>Data is kept while your account is active and deleted on request. Passwords are hashed, access is per-user, and security headers and rate limits are applied.</p>
+<h2>Cookies and analytics</h2><p>Only essential session cookies are used by default. Analytics is off unless the operator configures Umami through environment settings; when configured it counts page views without cookies and without collecting the news text you check. No advertising trackers are used.</p>
+</section>
+  </main>
+  <footer>
+    <div class="container colophon">
+      <p class="colophon-name">AIML-Based Fake News Detection</p>
+      <p>© 2026 AIML-Based Fake News Detection System · Version {{ version }}</p>
+      <p><a href="/">Check news</a> · <a href="/about">About</a> ·
+      <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms</a></p>
+      <p class="colophon-note">A verdict is a signal, not proof. Verify before sharing.</p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,76 +1,817 @@
 {
   "production_model": "logistic_regression",
-  "selection_method": "highest mean 5-fold CV F1 on the training split",
-  "train_articles": 30703,
+  "production_variant": "b_combined_unbalanced",
+  "selection_method": "combined ISOT+WELFake+LIAR pool chosen on held-out mixed benchmark macro balanced accuracy and probe (see mixed_benchmark); trained on the full pool excluding all benchmark held-outs",
+  "train_articles": 83767,
   "test_articles": 7676,
   "models": {
     "logistic_regression": {
-      "accuracy": 0.984,
-      "precision": 0.993,
-      "recall": 0.9716,
-      "f1": 0.9822,
+      "accuracy": 0.9792,
+      "precision": 0.997,
+      "recall": 0.957,
+      "f1": 0.9766,
       "confusion_matrix": [
         [
-          4161,
-          24
+          4175,
+          10
         ],
         [
-          99,
-          3392
+          150,
+          3341
         ]
       ],
-      "cv_f1_mean": 0.9829
+      "cv_f1_mean": null,
+      "note": "Combined-pool production model, scored on ISOT test. Other rows are the ISOT-only comparison."
     },
     "decision_tree": {
-      "accuracy": 0.9437,
-      "precision": 0.9401,
-      "recall": 0.9358,
-      "f1": 0.938,
+      "accuracy": 0.957,
+      "precision": 0.9494,
+      "recall": 0.9565,
+      "f1": 0.9529,
       "confusion_matrix": [
         [
-          3977,
-          208
+          4007,
+          178
         ],
         [
-          224,
-          3267
+          152,
+          3339
         ]
       ],
-      "cv_f1_mean": 0.9353
+      "cv_f1_mean": 0.9504
     },
     "gradient_boosting": {
-      "accuracy": 0.9655,
-      "precision": 0.9792,
-      "recall": 0.9441,
-      "f1": 0.9614,
+      "accuracy": 0.9805,
+      "precision": 0.9889,
+      "recall": 0.9679,
+      "f1": 0.9783,
       "confusion_matrix": [
         [
-          4115,
-          70
+          4147,
+          38
         ],
         [
-          195,
-          3296
+          112,
+          3379
         ]
       ],
-      "cv_f1_mean": 0.9635
+      "cv_f1_mean": 0.9786
     },
     "random_forest": {
-      "accuracy": 0.9802,
-      "precision": 0.9912,
-      "recall": 0.9651,
-      "f1": 0.9779,
+      "accuracy": 0.9841,
+      "precision": 0.9907,
+      "recall": 0.9742,
+      "f1": 0.9824,
       "confusion_matrix": [
         [
-          4155,
-          30
+          4153,
+          32
         ],
         [
-          122,
-          3369
+          90,
+          3401
         ]
       ],
-      "cv_f1_mean": 0.9774
+      "cv_f1_mean": 0.9792
     }
+  },
+  "config": "TF-IDF 20000 word 1-2 grams, stop words retained, sublinear_tf; Logistic Regression C=8, no class weight",
+  "training_data": {
+    "isot_train_rows": 30703,
+    "isot_test_rows": 7676,
+    "welfake_rows_cleaned": 72112,
+    "welfake_removed_isot_test_exact": 4532,
+    "welfake_removed_isot_test_prefix200": 4,
+    "welfake_removed_duplicates": 7688,
+    "welfake_heldout_rows": 2000,
+    "welfake_pool_rows": 57888,
+    "liar_pool_rows": 9162,
+    "liar_test_rows": 1002,
+    "pool_rows_before_dedup": 97753,
+    "pool_removed_benchmark_exact": {
+      "isot_test": 0,
+      "welfake_heldout": 0,
+      "liar_test": 4,
+      "fever_dev": 0,
+      "fakenewsnet_titles": 0,
+      "probe": 0
+    },
+    "pool_removed_duplicates": 13982,
+    "pool_rows_final": 83767,
+    "pool_by_source": {
+      "welfake": 43925,
+      "isot": 30703,
+      "liar": 9139
+    },
+    "pool_label_counts": {
+      "0": 54312,
+      "1": 29455
+    },
+    "benchmark_rows": {
+      "isot_test": 7676,
+      "welfake_heldout": 2000,
+      "liar_test": 1002,
+      "fever_dev": 2000,
+      "fakenewsnet_titles": 2000,
+      "probe": 60
+    },
+    "sources": [
+      {
+        "name": "ISOT Fake News Dataset",
+        "source": "Kaggle (clmentbisaillon/fake-and-real-news-dataset); Reuters real + PolitiFact/Wikipedia-flagged fake sites, approx 2016-2017",
+        "license": "CC BY-NC-SA 4.0 (Kaggle listing)",
+        "size": "44,919 raw (23,502 fake + 21,417 real); 38,379 cleaned; 30,703 train / 7,676 test",
+        "label_mapping": "True.csv=real(0), Fake.csv=fake(1)",
+        "role": "training (train split) + held-out test",
+        "leakage_dedup": "cleaned, empties/duplicates removed, stratified 80/20 split seed 42; test never trained on"
+      },
+      {
+        "name": "WELFake",
+        "source": "Zenodo record 4561253 (Verma et al.); merge of Kaggle, McIntire, Reuters, BuzzFeed Political; approx 2015-2018, exact range not documented",
+        "license": "not stated in the Zenodo record text retrieved; check the record before any redistribution",
+        "size": "72,134 articles (35,028 real + 37,106 fake per source); 72,112 after cleaning",
+        "label_mapping": "file label 0=real, 1=fake, verified from class counts/content (the Zenodo description line states the reverse and appears swapped)",
+        "role": "training pool + 2,000 held-out benchmark",
+        "leakage_dedup": "4,532 exact + 4 prefix-200 matches vs ISOT test removed; 7,688 duplicates removed; held-out 2,000 sampled from rows novel vs ISOT train and excluded from pool"
+      },
+      {
+        "name": "LIAR",
+        "source": "UCSB (Wang 2017, ACL); PolitiFact statements, approx 2007-2016",
+        "license": "research purposes only; original sources retain copyright (dataset README)",
+        "size": "12,836 statements (official train/valid/test); mapping A keeps 9,162 train+valid and 1,002 test",
+        "label_mapping": "mapping A: true/mostly-true=real(0), false/pants-fire/barely-true=fake(1), half-true excluded",
+        "role": "training (train+valid) + held-out official test",
+        "leakage_dedup": "official test never trained on; 4 pool rows exactly matching test statements removed"
+      },
+      {
+        "name": "FEVER (dev)",
+        "source": "fever.ai shared-task dev file; Wikipedia-derived claims (2018 dataset)",
+        "license": "Wikipedia terms / CC BY-SA 3.0 fallback",
+        "size": "19,998 dev claims; balanced 2,000 sample scored",
+        "label_mapping": "SUPPORTS=real(0), REFUTES=fake(1), NOT ENOUGH INFO excluded",
+        "role": "evaluation only",
+        "leakage_dedup": "never trained on: SUPPORTS/REFUTES is claim entailment vs Wikipedia, not news real/fake, so training on it would teach claim style, not news style; duplicates removed in sample"
+      },
+      {
+        "name": "FakeNewsNet titles",
+        "source": "GitHub KaiDMML/FakeNewsNet CSVs (GossipCop + PolitiFact), approx up to 2018",
+        "license": "complete dataset not distributable (publisher copyright); distributed CSVs carry titles/IDs only",
+        "size": "23,196 titles; balanced 2,000 sample scored",
+        "label_mapping": "real files=real(0), fake files=fake(1)",
+        "role": "evaluation only",
+        "leakage_dedup": "never trained on: titles only, no article body, and social data would need platform API keys; duplicates/short titles removed in sample"
+      }
+    ],
+    "leakage_control": "WELFake rows matching ISOT test by exact cleaned text or first-200-characters prefix removed; WELFake held-out 2,000 and LIAR official test excluded from training; any pool row exactly matching a benchmark item removed; pool deduplicated by cleaned text",
+    "coverage_note": "Labelled historical datasets only; this is not all real/fake news to date and cannot be. Current news is covered at check time by Live Web Check, not training."
+  },
+  "demo_claims": {
+    "fake_example_fake_pct": 89.58,
+    "real_example_real_pct": 97.35
+  },
+  "sachin_claim": {
+    "text": "sachin tendulakar have an record of scoring 100 centuries in cricket and thats why people call him GOD of cricket",
+    "fake_pct": 64.73,
+    "note": "True claim; short informal text, routed to Uncertain / Live Web Check in the app."
+  },
+  "mixed_benchmark": {
+    "note": "All slices held out from training. Short claims (LIAR/FEVER/FakeNewsNet titles/probe) carry little style signal and score near chance; the app routes short/uncertain input to Live Web Check.",
+    "production_combined": {
+      "macro_balanced_accuracy": 0.7136,
+      "pooled_balanced_accuracy": 0.8265,
+      "fp_rate": 0.219,
+      "fn_rate": 0.1281,
+      "probe_true_acc": 0.3,
+      "probe_false_acc": 0.8333,
+      "slices": {
+        "isot_test": {
+          "n": 7676,
+          "accuracy": 0.9792,
+          "balanced_accuracy": 0.9773,
+          "fp": 10,
+          "fn": 150,
+          "tp": 3341,
+          "tn": 4175,
+          "fp_rate": 0.0024,
+          "fn_rate": 0.043
+        },
+        "welfake_heldout": {
+          "n": 2000,
+          "accuracy": 0.9565,
+          "balanced_accuracy": 0.9565,
+          "fp": 29,
+          "fn": 58,
+          "tp": 942,
+          "tn": 971,
+          "fp_rate": 0.029,
+          "fn_rate": 0.058
+        },
+        "liar_test": {
+          "n": 1002,
+          "accuracy": 0.6068,
+          "balanced_accuracy": 0.6006,
+          "fp": 206,
+          "fn": 188,
+          "tp": 365,
+          "tn": 243,
+          "fp_rate": 0.4588,
+          "fn_rate": 0.34
+        },
+        "fever_dev": {
+          "n": 2000,
+          "accuracy": 0.513,
+          "balanced_accuracy": 0.513,
+          "fp": 702,
+          "fn": 272,
+          "tp": 728,
+          "tn": 298,
+          "fp_rate": 0.702,
+          "fn_rate": 0.272
+        },
+        "fakenewsnet_titles": {
+          "n": 2000,
+          "accuracy": 0.5205,
+          "balanced_accuracy": 0.5205,
+          "fp": 725,
+          "fn": 234,
+          "tp": 766,
+          "tn": 275,
+          "fp_rate": 0.725,
+          "fn_rate": 0.234
+        },
+        "probe": {
+          "n": 60,
+          "accuracy": 0.5667,
+          "balanced_accuracy": 0.5667,
+          "fp": 21,
+          "fn": 5,
+          "tp": 25,
+          "tn": 9,
+          "fp_rate": 0.7,
+          "fn_rate": 0.1667
+        }
+      }
+    },
+    "isot_only_reference": {
+      "macro_balanced_accuracy": 0.67,
+      "pooled_balanced_accuracy": 0.8076,
+      "fp_rate": 0.2506,
+      "fn_rate": 0.1343,
+      "slices": {
+        "isot_test": {
+          "n": 7676,
+          "accuracy": 0.9919,
+          "balanced_accuracy": 0.9915,
+          "fp_rate": 0.0038,
+          "fn_rate": 0.0132
+        },
+        "welfake_heldout": {
+          "n": 2000,
+          "accuracy": 0.8255,
+          "balanced_accuracy": 0.8255,
+          "fp_rate": 0.246,
+          "fn_rate": 0.103
+        },
+        "liar_test": {
+          "n": 1002,
+          "accuracy": 0.5319,
+          "balanced_accuracy": 0.5223,
+          "fp_rate": 0.5702,
+          "fn_rate": 0.3852
+        },
+        "fever_dev": {
+          "n": 2000,
+          "accuracy": 0.4935,
+          "balanced_accuracy": 0.4935,
+          "fp_rate": 0.618,
+          "fn_rate": 0.395
+        },
+        "fakenewsnet_titles": {
+          "n": 2000,
+          "accuracy": 0.517,
+          "balanced_accuracy": 0.517,
+          "fp_rate": 0.777,
+          "fn_rate": 0.189
+        },
+        "probe": {
+          "n": 60,
+          "accuracy": 0.4667,
+          "balanced_accuracy": 0.4667,
+          "fp_rate": 0.8,
+          "fn_rate": 0.2667
+        }
+      }
+    }
+  },
+  "textcnn_comparison": {
+    "note": "Original NumPy TextCNN (embedding 64, kernels 3/5/7 x64 filters, seq 200, vocab 15000), trained on 90% of ISOT train, best epoch by validation accuracy. Comparison only: ensemble did not improve macro balanced accuracy, so Logistic Regression remains production.",
+    "config": {
+      "vocab": 15000,
+      "emb": 64,
+      "filters": 64,
+      "kernels": [
+        3,
+        5,
+        7
+      ],
+      "seq": 200,
+      "epochs": 6,
+      "best_val_acc": 0.986,
+      "train_core": 27632
+    },
+    "isot_test": {
+      "cnn": {
+        "n": 7676,
+        "accuracy": 0.9829,
+        "balanced_accuracy": 0.9829,
+        "fp": 69,
+        "fn": 62,
+        "fp_rate": 0.0165,
+        "fn_rate": 0.0178
+      },
+      "lr": {
+        "n": 7676,
+        "accuracy": 0.9919,
+        "balanced_accuracy": 0.9915,
+        "fp": 16,
+        "fn": 46,
+        "fp_rate": 0.0038,
+        "fn_rate": 0.0132
+      },
+      "ensemble_avg": {
+        "n": 7676,
+        "accuracy": 0.9917,
+        "balanced_accuracy": 0.9914,
+        "fp": 24,
+        "fn": 40,
+        "fp_rate": 0.0057,
+        "fn_rate": 0.0115
+      },
+      "ensemble_0.7lr": {
+        "n": 7676,
+        "accuracy": 0.993,
+        "balanced_accuracy": 0.9926,
+        "fp": 14,
+        "fn": 40,
+        "fp_rate": 0.0033,
+        "fn_rate": 0.0115
+      }
+    },
+    "welfake_heldout": {
+      "cnn": {
+        "n": 2000,
+        "accuracy": 0.8055,
+        "balanced_accuracy": 0.8055,
+        "fp": 287,
+        "fn": 102,
+        "fp_rate": 0.287,
+        "fn_rate": 0.102
+      },
+      "lr": {
+        "n": 2000,
+        "accuracy": 0.8245,
+        "balanced_accuracy": 0.8245,
+        "fp": 247,
+        "fn": 104,
+        "fp_rate": 0.247,
+        "fn_rate": 0.104
+      },
+      "ensemble_avg": {
+        "n": 2000,
+        "accuracy": 0.814,
+        "balanced_accuracy": 0.814,
+        "fp": 273,
+        "fn": 99,
+        "fp_rate": 0.273,
+        "fn_rate": 0.099
+      },
+      "ensemble_0.7lr": {
+        "n": 2000,
+        "accuracy": 0.8225,
+        "balanced_accuracy": 0.8225,
+        "fp": 263,
+        "fn": 92,
+        "fp_rate": 0.263,
+        "fn_rate": 0.092
+      }
+    },
+    "probe": {
+      "cnn": {
+        "n": 60,
+        "accuracy": 0.5167,
+        "balanced_accuracy": 0.5167,
+        "fp": 15,
+        "fn": 14,
+        "fp_rate": 0.5,
+        "fn_rate": 0.4667
+      },
+      "lr": {
+        "n": 60,
+        "accuracy": 0.4833,
+        "balanced_accuracy": 0.4833,
+        "fp": 23,
+        "fn": 8,
+        "fp_rate": 0.7667,
+        "fn_rate": 0.2667
+      },
+      "ensemble_avg": {
+        "n": 60,
+        "accuracy": 0.4833,
+        "balanced_accuracy": 0.4833,
+        "fp": 20,
+        "fn": 11,
+        "fp_rate": 0.6667,
+        "fn_rate": 0.3667
+      },
+      "ensemble_0.7lr": {
+        "n": 60,
+        "accuracy": 0.4333,
+        "balanced_accuracy": 0.4333,
+        "fp": 22,
+        "fn": 12,
+        "fp_rate": 0.7333,
+        "fn_rate": 0.4
+      }
+    },
+    "macro_bal_isot_welfake": {
+      "cnn": 0.8942,
+      "lr": 0.908,
+      "ensemble_avg": 0.9027,
+      "ensemble_0.7lr": 0.9076
+    },
+    "demo_fake": {
+      "cnn_fake_pct": 98.07,
+      "lr_fake_pct": 86.68,
+      "ensemble_fake_pct": 92.37
+    },
+    "demo_real": {
+      "cnn_fake_pct": 6.53,
+      "lr_fake_pct": 16.59,
+      "ensemble_fake_pct": 11.56
+    },
+    "sachin": {
+      "cnn_fake_pct": 97.94,
+      "lr_fake_pct": 74.01,
+      "ensemble_fake_pct": 85.97
+    }
+  },
+  "preprocessing_experiment": {
+    "note": "Enhanced cleaning (wire-dateline/publisher stripping, HTML/URL/handle removal, mojibake repair) vs baseline, same LR config. Neutral: ISOT -0.02pp, WELFake unchanged; not adopted for production to avoid demo-number churn.",
+    "baseline": {
+      "isot_test": {
+        "n": 7676,
+        "accuracy": 0.9919,
+        "balanced_accuracy": 0.9915,
+        "fp": 16,
+        "fn": 46,
+        "fp_rate": 0.0038,
+        "fn_rate": 0.0132
+      },
+      "welfake_heldout": {
+        "n": 2000,
+        "accuracy": 0.8245,
+        "balanced_accuracy": 0.8245,
+        "fp": 247,
+        "fn": 104,
+        "fp_rate": 0.247,
+        "fn_rate": 0.104
+      },
+      "probe": {
+        "n": 60,
+        "accuracy": 0.4833,
+        "balanced_accuracy": 0.4833,
+        "fp": 23,
+        "fn": 8,
+        "fp_rate": 0.7667,
+        "fn_rate": 0.2667
+      },
+      "probe_true_acc": 0.2333,
+      "probe_false_acc": 0.7333,
+      "demo_fake_pct": 86.68,
+      "demo_real_pct": 83.41,
+      "sachin_fake_pct": 74.01,
+      "macro_bal_isot_welfake": 0.908
+    },
+    "enhanced": {
+      "isot_test": {
+        "n": 7676,
+        "accuracy": 0.9917,
+        "balanced_accuracy": 0.9912,
+        "fp": 17,
+        "fn": 47,
+        "fp_rate": 0.0041,
+        "fn_rate": 0.0135
+      },
+      "welfake_heldout": {
+        "n": 2000,
+        "accuracy": 0.8245,
+        "balanced_accuracy": 0.8245,
+        "fp": 246,
+        "fn": 105,
+        "fp_rate": 0.246,
+        "fn_rate": 0.105
+      },
+      "probe": {
+        "n": 60,
+        "accuracy": 0.4833,
+        "balanced_accuracy": 0.4833,
+        "fp": 23,
+        "fn": 8,
+        "fp_rate": 0.7667,
+        "fn_rate": 0.2667
+      },
+      "probe_true_acc": 0.2333,
+      "probe_false_acc": 0.7333,
+      "demo_fake_pct": 87.15,
+      "demo_real_pct": 83.81,
+      "sachin_fake_pct": 73.87,
+      "macro_bal_isot_welfake": 0.9079
+    }
+  },
+  "candidate_evaluation": {
+    "date": "2026-12-12",
+    "decision": "keep shipped 83767-row production model; no candidate adopted",
+    "protocol": "Same TF-IDF 20000 1-2 grams + LR C=8; candidates added to the 83767 pool after exact-text dedup against all benchmark slices. macro5 = mean balanced accuracy of isot_test/welfake_heldout/liar_test/fever_dev/fakenewsnet_titles; macro7 adds ifnd_heldout (2000, 1000/class) and liar2_test (1925 mapping-A). current_retrain differs slightly from shipped file (library-version drift), so candidates compare against it.",
+    "datasets_tried": {
+      "IFND": "Indian headlines 2013-2021, 56714 rows, 48431 cleaned; fake partly synthetically augmented; paper CC BY 4.0, HF mirror claims Apache-2.0, author dataset licence unclear",
+      "LIAR2": "22962 PolitiFact statements, Apache-2.0 repo, statement only (justification excluded as leakage); 703 benchmark-overlap rows removed",
+      "FEVER_train": "145449 labelled claims, CC BY-SA fallback, balanced 20000 sample; entailment labels, not news",
+      "CoAID": "953 usable rows (922 real/31 fake), no licence stated, COVID-only",
+      "FakeNewsNet_full": "not trainable: full data not distributable, collection needs Twitter API keys; titles remain eval-only",
+      "Fakeddit": "not tried: distant-supervision subreddit labels, Reddit titles, academic-use licence"
+    },
+    "candidates": {
+      "current_retrain": {
+        "train_rows": 83767,
+        "added_rows": 0,
+        "macro_orig5": 0.7124,
+        "macro_ext7": 0.6964,
+        "slices": {
+          "isot_test": {
+            "acc": 0.979,
+            "bal": 0.9771
+          },
+          "welfake_heldout": {
+            "acc": 0.9545,
+            "bal": 0.9545
+          },
+          "liar_test": {
+            "acc": 0.6028,
+            "bal": 0.5951
+          },
+          "fever_dev": {
+            "acc": 0.5155,
+            "bal": 0.5155
+          },
+          "fakenewsnet_titles": {
+            "acc": 0.52,
+            "bal": 0.52
+          },
+          "probe": {
+            "acc": 0.5833,
+            "bal": 0.5833
+          },
+          "ifnd_heldout": {
+            "acc": 0.57,
+            "bal": 0.57
+          },
+          "liar2_test": {
+            "acc": 0.7636,
+            "bal": 0.7429
+          }
+        },
+        "probe_true": 0.3333,
+        "probe_false": 0.8333,
+        "demo_fake_pct": 91.95,
+        "demo_real_pct": 97.45,
+        "sachin_fake_pct": 64.45
+      },
+      "plus_ifnd_balanced": {
+        "train_rows": 113097,
+        "added_rows": 29330,
+        "macro_orig5": 0.7042,
+        "macro_ext7": 0.7331,
+        "slices": {
+          "isot_test": {
+            "acc": 0.9754,
+            "bal": 0.9732
+          },
+          "welfake_heldout": {
+            "acc": 0.943,
+            "bal": 0.943
+          },
+          "liar_test": {
+            "acc": 0.5539,
+            "bal": 0.5535
+          },
+          "fever_dev": {
+            "acc": 0.547,
+            "bal": 0.547
+          },
+          "fakenewsnet_titles": {
+            "acc": 0.5045,
+            "bal": 0.5045
+          },
+          "probe": {
+            "acc": 0.7,
+            "bal": 0.7
+          },
+          "ifnd_heldout": {
+            "acc": 0.936,
+            "bal": 0.936
+          },
+          "liar2_test": {
+            "acc": 0.6681,
+            "bal": 0.6748
+          }
+        },
+        "probe_true": 0.7,
+        "probe_false": 0.7,
+        "demo_fake_pct": 98.42,
+        "demo_real_pct": 97.55,
+        "sachin_fake_pct": 45.07
+      },
+      "plus_liar2": {
+        "train_rows": 94194,
+        "added_rows": 10427,
+        "macro_orig5": 0.7194,
+        "macro_ext7": 0.6976,
+        "slices": {
+          "isot_test": {
+            "acc": 0.9776,
+            "bal": 0.9757
+          },
+          "welfake_heldout": {
+            "acc": 0.9525,
+            "bal": 0.9525
+          },
+          "liar_test": {
+            "acc": 0.6327,
+            "bal": 0.6168
+          },
+          "fever_dev": {
+            "acc": 0.5235,
+            "bal": 0.5235
+          },
+          "fakenewsnet_titles": {
+            "acc": 0.5285,
+            "bal": 0.5285
+          },
+          "probe": {
+            "acc": 0.4833,
+            "bal": 0.4833
+          },
+          "ifnd_heldout": {
+            "acc": 0.5515,
+            "bal": 0.5515
+          },
+          "liar2_test": {
+            "acc": 0.7849,
+            "bal": 0.7345
+          }
+        },
+        "probe_true": 0.0667,
+        "probe_false": 0.9,
+        "demo_fake_pct": 95.82,
+        "demo_real_pct": 91.65,
+        "sachin_fake_pct": 81.54
+      },
+      "plus_fever20k": {
+        "train_rows": 103767,
+        "added_rows": 20000,
+        "macro_orig5": 0.7346,
+        "macro_ext7": 0.712,
+        "slices": {
+          "isot_test": {
+            "acc": 0.9793,
+            "bal": 0.9774
+          },
+          "welfake_heldout": {
+            "acc": 0.942,
+            "bal": 0.942
+          },
+          "liar_test": {
+            "acc": 0.5778,
+            "bal": 0.5704
+          },
+          "fever_dev": {
+            "acc": 0.668,
+            "bal": 0.668
+          },
+          "fakenewsnet_titles": {
+            "acc": 0.515,
+            "bal": 0.515
+          },
+          "probe": {
+            "acc": 0.65,
+            "bal": 0.65
+          },
+          "ifnd_heldout": {
+            "acc": 0.602,
+            "bal": 0.602
+          },
+          "liar2_test": {
+            "acc": 0.7273,
+            "bal": 0.7092
+          }
+        },
+        "probe_true": 0.6,
+        "probe_false": 0.7,
+        "demo_fake_pct": 80.81,
+        "demo_real_pct": 98.39,
+        "sachin_fake_pct": 61.35
+      },
+      "plus_ifnd_bal_liar2_fever": {
+        "train_rows": 143524,
+        "added_rows": 59757,
+        "macro_orig5": 0.7378,
+        "macro_ext7": 0.7576,
+        "slices": {
+          "isot_test": {
+            "acc": 0.9756,
+            "bal": 0.9736
+          },
+          "welfake_heldout": {
+            "acc": 0.9305,
+            "bal": 0.9305
+          },
+          "liar_test": {
+            "acc": 0.6058,
+            "bal": 0.5976
+          },
+          "fever_dev": {
+            "acc": 0.665,
+            "bal": 0.665
+          },
+          "fakenewsnet_titles": {
+            "acc": 0.5225,
+            "bal": 0.5225
+          },
+          "probe": {
+            "acc": 0.6833,
+            "bal": 0.6833
+          },
+          "ifnd_heldout": {
+            "acc": 0.9165,
+            "bal": 0.9165
+          },
+          "liar2_test": {
+            "acc": 0.7268,
+            "bal": 0.6976
+          }
+        },
+        "probe_true": 0.6333,
+        "probe_false": 0.7333,
+        "demo_fake_pct": 96.85,
+        "demo_real_pct": 96.03,
+        "sachin_fake_pct": 40.52
+      },
+      "plus_coaid": {
+        "train_rows": 84720,
+        "added_rows": 953,
+        "macro_orig5": 0.7106,
+        "macro_ext7": 0.6979,
+        "slices": {
+          "isot_test": {
+            "acc": 0.9782,
+            "bal": 0.9763
+          },
+          "welfake_heldout": {
+            "acc": 0.954,
+            "bal": 0.954
+          },
+          "liar_test": {
+            "acc": 0.5978,
+            "bal": 0.59
+          },
+          "fever_dev": {
+            "acc": 0.514,
+            "bal": 0.514
+          },
+          "fakenewsnet_titles": {
+            "acc": 0.5185,
+            "bal": 0.5185
+          },
+          "probe": {
+            "acc": 0.5667,
+            "bal": 0.5667
+          },
+          "ifnd_heldout": {
+            "acc": 0.5975,
+            "bal": 0.5975
+          },
+          "liar2_test": {
+            "acc": 0.7486,
+            "bal": 0.7347
+          }
+        },
+        "probe_true": 0.2667,
+        "probe_false": 0.8667,
+        "demo_fake_pct": 87.73,
+        "demo_real_pct": 98.06,
+        "sachin_fake_pct": 63.57
+      }
+    },
+    "adoption_reasoning": "Combined IFND+LIAR2+FEVER candidate reaches macro5 0.7378/macro7 0.7576, probe 0.6833, demo 96.85/96.03, but gains concentrate in same-family FEVER-dev and IFND held-out slices; ISOT/WELFake/LIAR2-test fall and independent-slice macro is 0.7561 vs 0.7617 for current retrain. IFND augmented fake + unclear licence and demo/metric churn before evaluation outweigh the gain. Revisit post-evaluation after licence verification. See dataset/README.txt."
   }
 }

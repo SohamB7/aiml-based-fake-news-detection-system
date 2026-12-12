@@ -1,10 +1,11 @@
-"""Article extraction from a URL (stdlib html.parser; private IPs blocked, SSRF guard)."""
+"""Article extraction from a URL (stdlib html.parser; private IPs blocked."""
 
 import ipaddress
+import re
 import socket
 from html.parser import HTMLParser
 from typing import Optional
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import requests
 
@@ -23,8 +24,22 @@ class ArticleTextParser(HTMLParser):
         self._buffer: list[str] = []
         self.blocks: list[str] = []
         self.title = ""
+        self.published = ""
+        self.og_title = ""
 
     def handle_starttag(self, tag: str, attrs: list) -> None:
+        if tag == "meta":
+            data = {k.lower(): (v or "") for k, v in attrs if k}
+            key = (data.get("property") or data.get("name") or "").lower()
+            if key in {"article:published_time", "datepublished",
+                       "publishdate", "pubdate"} and not self.published:
+                self.published = data.get("content", "").strip()
+            elif key == "og:title" and not self.og_title:
+                self.og_title = data.get("content", "").strip()
+        elif tag == "time" and not self.published:
+            data = {k.lower(): (v or "") for k, v in attrs if k}
+            if data.get("datetime"):
+                self.published = data["datetime"].strip()
         if tag in self.SKIP_TAGS:
             self._skip_depth += 1
         elif tag in self.TEXT_TAGS and self._skip_depth == 0:
@@ -50,13 +65,29 @@ class ArticleTextParser(HTMLParser):
 
 def validate_public_url(url: str) -> Optional[str]:
     """Return an error message if the URL is not a public http(s) URL."""
+    if not isinstance(url, str) or len(url) > 2048:
+        return "That link does not look like a valid URL."
     parsed = urlparse(url)
     if parsed.scheme not in {"http", "https"}:
         return "Only http:// and https:// links are supported."
+    if parsed.username or parsed.password:
+        # Embedded credentials would be saved in history/reports.
+        return "Links with embedded usernames or passwords are not supported."
+    try:
+        port = parsed.port
+    except ValueError:
+        return "That link does not look like a valid URL."
+    # Default ports only: a news link never needs :22/:8080/etc., and
+    # blocking them stops port-probing of public hosts via this fetch
+    # (matters more now that guests may submit links).
+    if port is not None and port != (443 if parsed.scheme == "https"
+                                     else 80):
+        return "Links with non-standard ports are not supported."
     hostname = parsed.hostname
     if not hostname:
         return "That link does not look like a valid URL."
-    if hostname.lower() in {"localhost"} or hostname.lower().endswith(".local"):
+    host = hostname.lower().rstrip(".")
+    if host in {"localhost"} or host.endswith(".local"):
         return "Local addresses are not allowed."
     try:
         addresses = socket.getaddrinfo(hostname, None)
@@ -73,16 +104,27 @@ def validate_public_url(url: str) -> Optional[str]:
 def fetch_url_text(url: str, max_text_length: int = 20000
                    ) -> tuple[Optional[dict[str, str]], Optional[str]]:
     """Download a page and extract article text. Returns (result, error)."""
-    error = validate_public_url(url)
-    if error:
-        return None, error
+    # Redirects are followed manually (max 3) and every hop is
+    response = None
     try:
-        response = requests.get(
-            url,
-            timeout=8,
-            stream=True,
-            headers={"User-Agent": "Mozilla/5.0 (FakeNewsDetection/1.0)"},
-        )
+        for _hop in range(4):
+            error = validate_public_url(url)
+            if error:
+                return None, error
+            response = requests.get(
+                url,
+                timeout=(3.05, 8),  # connect, read
+                stream=True,
+                allow_redirects=False,
+                headers={"User-Agent": "Mozilla/5.0 (FakeNewsDetection/1.0)"},
+            )
+            if getattr(response, "status_code", 200) in {301, 302, 303, 307, 308}:
+                location = response.headers.get("Location", "")
+                if not location:
+                    break
+                url = urljoin(url, location)
+                continue
+            break
         response.raise_for_status()
     except requests.exceptions.Timeout:
         return None, "That website took too long to respond. Try again or paste the text."
@@ -110,4 +152,18 @@ def fetch_url_text(url: str, max_text_length: int = 20000
     if len(text.split()) < 20:
         return None, ("We could not extract enough article text from that page. "
                       "Please copy the headline and a few paragraphs and paste them.")
-    return {"title": parser.title, "text": text[:max_text_length]}, None
+    # Published date is display-only: keep an ISO-like prefix, drop
+    # anything else a page tries to put in the meta tag.
+    published = ""
+    match = re.match(r"(\d{4}-\d{2}-\d{2})", parser.published or "")
+    if match:
+        published = match.group(1)
+    final_url = url  # after any validated redirects
+    return {
+        "title": parser.title or parser.og_title,
+        "text": text[:max_text_length],
+        "final_url": final_url,
+        "domain": (urlparse(final_url).hostname or "").lower(),
+        "published_date": published,
+        "extract": " ".join(text.split())[:320],
+    }, None

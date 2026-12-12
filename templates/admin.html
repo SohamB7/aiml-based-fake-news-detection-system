@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin - AIML-Based Fake News Detection</title>
+  <meta name="description" content="Admin panel: registered users, site totals and the feedback queue.">
+  {% include "_seo_head.html" %}
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='ui.js') }}"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container masthead">
+      <div class="edition-line">
+        <span>Pune</span>
+        <span data-dateline>News check</span>
+        <span>Fact Check Edition</span>
+      </div>
+      <a class="wordmark" href="/" aria-label="Home">AIML-Based Fake News Detection</a>
+      <div class="nav-rule">
+        <nav aria-label="Account">
+          <a href="/">Check news</a>
+          <a href="/about">About</a>
+          <a href="/admin" aria-current="page">Admin</a>
+          <span class="status-badge" id="api-status" role="status">Checking model…</span>
+          <form method="post" action="/logout" class="logout-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="nav-button">Log out ({{ current_user_name }})</button>
+          </form>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <h1>Admin</h1>
+      <p class="subtitle">Registered users, site totals and the latest
+      feedback, in one place. This page is visible to admin accounts
+      only, and the check runs on the server for every request.</p>
+    </section>
+
+    <section class="card">
+      <h2>Site totals</h2>
+      <div class="admin-stats">
+        <div><strong>{{ stats.total_users }}</strong><span>Users</span></div>
+        <div><strong>{{ stats.admin_users }}</strong><span>Admins</span></div>
+        <div><strong>{{ stats.total_checks }}</strong><span>Checks</span></div>
+        <div><strong>{{ stats.feedback_total }}</strong><span>Feedback given</span></div>
+      </div>
+      <div class="admin-stats">
+        <div><strong>{{ stats.fake_count }}</strong><span>Likely fake</span></div>
+        <div><strong>{{ stats.real_count }}</strong><span>Likely real</span></div>
+        <div><strong>{{ stats.feedback_correct }}</strong><span>Marked correct</span></div>
+        <div><strong>{{ stats.feedback_incorrect }}</strong><span>Marked incorrect</span></div>
+      </div>
+      <p class="small">Average confidence:
+      {% if stats.avg_confidence is not none %}{{ stats.avg_confidence }}%{% else %}no checks yet{% endif %}.
+      Feedback accuracy:
+      {% if stats.feedback_accuracy is not none %}{{ stats.feedback_accuracy }}%{% else %}no feedback yet{% endif %}.</p>
+    </section>
+
+    <section class="card">
+      <h2>Registered users ({{ users|length }})</h2>
+      <div class="admin-table-wrap">
+        <table>
+          <thead>
+            <tr><th>Name</th><th>Email</th><th>Created</th><th>Last login</th><th>Admin</th></tr>
+          </thead>
+          <tbody>
+            {% for user in users %}
+            <tr>
+              <td>{{ user.name }}</td>
+              <td>{{ user.email }}</td>
+              <td>{{ (user.created_at or '')[:16].replace('T', ' ') }}</td>
+              <td>{% if user.last_login %}{{ user.last_login[:16].replace('T', ' ') }}{% else %}Never{% endif %}</td>
+              <td>{% if user.is_admin %}<span class="admin-mark">Admin</span>{% else %}No{% endif %}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5">No users yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="small">Password hashes are never shown here or sent to
+      the browser. Admin is granted only through the server
+      ADMIN_EMAILS setting or the operator command line.</p>
+    </section>
+
+    <section class="card">
+      <h2>Feedback queue</h2>
+      <div class="admin-table-wrap">
+        <table>
+          <thead>
+            <tr><th>When</th><th>User</th><th>Verdict</th><th>Feedback</th><th>Story</th></tr>
+          </thead>
+          <tbody>
+            {% for item in feedback %}
+            <tr>
+              <td>{{ (item.feedback_at or item.created_at or '')[:16].replace('T', ' ') }}</td>
+              <td>{{ item.user_name or 'Unknown' }}{% if item.user_email %}<br><span class="small">{{ item.user_email }}</span>{% endif %}</td>
+              <td>{{ item.verdict }} ({{ item.confidence }}%)</td>
+              <td>{{ item.feedback }}</td>
+              <td class="admin-snippet">{{ item.text_snippet }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5">No feedback yet. When a user marks a verdict correct or incorrect, it appears here.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container colophon">
+      <p class="colophon-name">AIML-Based Fake News Detection</p>
+      <p>© 2026 AIML-Based Fake News Detection System · Version {{ version }}</p>
+      <p><a href="/">Check news</a> · <a href="/about">About</a> ·
+      <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms</a></p>
+    </div>
+  </footer>
+</body>
+</html>

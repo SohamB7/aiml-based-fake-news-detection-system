@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Terms of Use - AIML-Based Fake News Detection</title>
+  <meta name="description" content="Terms of Use for the AIML-Based Fake News Detection System: results are a signal, not a fact-check.">
+  {% include "_seo_head.html" %}
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='ui.js') }}"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container masthead">
+      <div class="edition-line">
+        <span>Pune</span>
+        <span data-dateline>News check</span>
+        <span>Fact Check Edition</span>
+      </div>
+      <a class="wordmark" href="/" aria-label="Home">AIML-Based Fake News Detection</a>
+      <div class="nav-rule">
+        <nav aria-label="Page sections">
+          <a href="/">Check news</a>
+          <a href="/about">About</a>
+          <a href="/privacy">Privacy Policy</a>
+        </nav>
+      </div>
+    </div>
+  </header>
+  <main class="container">
+    <section class="card article-card">
+      <h1>Terms of Use</h1>
+      <p class="lede">This tool estimates whether a news article looks fake or real based on writing patterns learned from training data. A result is a signal, not a fact-check and not proof.</p>
+      <p>Always verify important news from a trusted source before sharing it or acting on it. The team is not responsible for decisions made using a result from this tool.</p>
+      <p>Do not submit content you do not have the right to use, and do not attempt to misuse, overload or break into the system.</p>
+      <p>Accounts are personal. Keep your password private. Access may be removed if these terms are broken.</p>
+    <h2>Free service</h2><p>This service is free to use. There are no charges, so pricing and refunds do not apply.</p>
+<h2>Acceptable use and limits</h2><p>Do not abuse, attack or overload the service. Results are signals, not proof. Live sources belong to their publishers. The service may change or be unavailable.</p>
+<h2>Contact and grievance</h2><p>Contact the operating team through the About page. Governing law: India.</p>
+</section>
+  </main>
+  <footer>
+    <div class="container colophon">
+      <p class="colophon-name">AIML-Based Fake News Detection</p>
+      <p>© 2026 AIML-Based Fake News Detection System · Version {{ version }}</p>
+      <p><a href="/">Check news</a> · <a href="/about">About</a> ·
+      <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms</a></p>
+      <p class="colophon-note">A verdict is a signal, not proof. Verify before sharing.</p>
+    </div>
+  </footer>
+</body>
+</html>

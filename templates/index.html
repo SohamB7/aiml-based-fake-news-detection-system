@@ -4,338 +4,453 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AIML-Based Fake News Detection System</title>
-  <meta name="description" content="AI-powered news verification: checks news text with TF-IDF and Logistic Regression and explains the result.">
-  <!-- Local files only, no CDN: works offline. -->
+  <meta name="description" content="Check a news story by text, link or file and see whether it looks real or fake, with confidence and live sources.">
+  {% include "_seo_head.html" %}
+  <!-- Local files only. -->
   <meta name="csrf-token" content="{{ csrf_token() }}">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='ui.js') }}"></script>
 </head>
 <body>
   <header class="site-header">
-    <div class="container header-inner">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">FN</div>
-        <div>
-          <strong>AIML-Based Fake News Detection</strong>
-          <span>AI-Powered News Verification</span>
-        </div>
+    <div class="container masthead">
+      <div class="edition-line">
+        <span>Pune</span>
+        <span data-dateline>News check</span>
+        <span>Fact Check Edition</span>
       </div>
-      <nav aria-label="Page sections">
-        {% if is_logged_in %}
-        <a href="#analyzer">Analyzer</a>
-        <a href="#history">History</a>
-        {% endif %}
-        <a href="#model">Model</a>
-        <a href="#about">How it works</a>
-        <a href="/api/docs">API Docs</a>
-        {% if is_logged_in %}
-        <a href="/change-password">Change password</a>
-        <form method="post" action="/logout" class="logout-form">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="nav-button">Log out ({{ current_user_name }})</button>
-        </form>
-        {% else %}
-        <a href="/login">Log in</a>
-        <a href="/register">Create account</a>
-        {% endif %}
-      </nav>
+      <a class="wordmark" href="/" aria-label="Home">AIML-Based Fake News Detection</a>
+      <div class="nav-rule">
+        <nav aria-label="Account">
+          <a href="/" aria-current="page">Check news</a>
+          <a href="/about">About</a>
+          {% if is_admin %}<a href="/admin">Admin</a>{% endif %}
+          {% if is_logged_in %}
+          <a href="#history">History</a>
+          <a href="/change-password">Change password</a>
+          {% endif %}
+          <span class="status-badge" id="api-status" role="status">Checking model…</span>
+          {% if is_logged_in %}
+          <form method="post" action="/logout" class="logout-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="nav-button">Log out ({{ current_user_name }})</button>
+          </form>
+          {% else %}
+          <a href="/login">Log in</a>
+          <a href="/register">Create account</a>
+          {% endif %}
+        </nav>
+      </div>
     </div>
   </header>
 
   <main class="container">
-    <section class="hero">
-      <p class="eyebrow">AI-Powered News Verification</p>
-      <h1>Check whether a news story looks real or fake.</h1>
-      <p class="subtitle">
-        Paste a news article or claim. Our machine learning model, trained on
-        38,379 labelled articles, estimates the probability that it is fake
-        and shows exactly which words influenced the decision.
-      </p>
-      {% if is_logged_in %}
-      <div class="stats-strip" aria-label="Usage statistics">
-        <div><strong id="stat-total">–</strong><span>Checks done</span></div>
-        <div><strong id="stat-fake">–</strong><span>Likely fake</span></div>
-        <div><strong id="stat-real">–</strong><span>Likely real</span></div>
-        <div><strong id="stat-accuracy">{% if info %}{{ "%.1f"|format(info.accuracy * 100) }}%{% else %}–{% endif %}</strong><span>Test accuracy</span></div>
-      </div>
-      {% else %}
-      <div class="buttons hero-actions">
-        <a class="button-link primary-link" href="/register">Create account</a>
-        <a class="button-link" href="/login">Log in</a>
-      </div>
-      <p class="small">Create an account to check news, save your private
-      history, run batch checks and download reports. Passwords are stored
-      only as secure hashes.</p>
-      {% endif %}
-    </section>
+    <div class="front-page">
+      <div class="main-column">
+          <h1>Is this news real or fake?</h1>
+        <p class="standfirst">Paste the story, drop in a link, or upload
+        a file. The verdict comes first, then the evidence behind it.</p>
+        {% if not is_logged_in %}
+        <p class="small byline-note">Checking as guest: text, link and
+        file checks all work and nothing is saved. Live sources are
+        checked automatically. <a href="/login">Log in</a> to save
+        history and raise the limits.</p>
+        {% endif %}
 
-    {% if model_error %}
-      <div class="alert error" role="alert">{{ model_error }}</div>
-    {% endif %}
+        {% if flash_message %}
+        <div class="alert success" role="status">{{ flash_message }}</div>
+        {% endif %}
+        {% if model_error %}
+        <div class="alert error" role="alert">{{ model_error }}</div>
+        {% endif %}
+
+        <section class="analyzer" id="analyzer">
+          <div class="card-heading">
+            <div class="tabs" role="tablist" aria-label="Input type">
+              <button type="button" class="tab active" id="tab-text" role="tab" aria-selected="true" aria-controls="predict-form">Text</button>
+              <button type="button" class="tab" id="tab-url" role="tab" aria-selected="false" aria-controls="url-form">Link</button>
+              <button type="button" class="tab" id="tab-batch" role="tab" aria-selected="false" aria-controls="batch-form">Article File</button>
+            </div>
+          </div>
+
+          <form id="predict-form" action="/predict" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="news-text"><strong>The claim</strong></label>
+            <textarea id="news-text" name="text" rows="8" maxlength="20000"
+              placeholder="Paste the headline and a few lines of the news here...">{{ submitted_text or '' }}</textarea>
+            <div class="textarea-meta">
+              <span>Longer text gives a more reliable result. Very short text is marked Uncertain.</span>
+              <span id="char-count">0 / 20,000 characters</span>
+            </div>
+            <div class="buttons">
+              <button type="submit" class="primary" id="check-btn">
+                <span class="btn-label">Check news</span>
+                <span class="spinner" hidden aria-hidden="true"></span>
+              </button>
+              <button type="button" id="clear-btn">Clear</button>
+            </div>
+          </form>
+
+          <form id="url-form" hidden>
+            <label for="news-url"><strong>News article link</strong></label>
+            <div class="url-row">
+              <input type="url" id="news-url" placeholder="https://example.com/news-article" autocomplete="off">
+              <button type="submit" class="primary" id="url-btn">
+                <span class="btn-label">Fetch and check</span>
+                <span class="spinner" hidden aria-hidden="true"></span>
+              </button>
+            </div>
+            <div id="fetch-error" class="alert error" role="alert" hidden>
+              <strong>Could not fetch that link.</strong>
+              <span id="fetch-error-message"></span>
+              No verdict was produced.
+              <div class="buttons">
+                <button type="button" id="paste-fallback-btn">Paste article text instead</button>
+              </div>
+            </div>
+            <p class="small">We fetch the article, check it, and look up
+            live sources automatically. Some websites block automated
+            access; if that happens, paste the article text instead.
+            {% if not is_logged_in %}Guest limit: 5 link checks a minute,
+            nothing saved.{% endif %}</p>
+          </form>
+
+          <form id="batch-form" hidden>
+            <p class="file-limits"><strong>Limits:</strong> single
+            article .txt, .pdf or .docx, up to 1 MB and 20,000
+            characters of extracted text. Batch (secondary): .txt or
+            .csv, up to {% if is_logged_in %}100{% else %}20{% endif %}
+            items. {% if not is_logged_in %}Guests: 3 file checks a
+            minute, nothing saved.{% endif %}</p>
+            <label for="batch-file"><strong>Choose an article file (.txt, .pdf or .docx)</strong></label>
+            <input type="file" id="batch-file" accept=".txt,.pdf,.docx,.csv">
+            <p class="small" id="file-name" role="status"></p>
+            <div id="file-error" class="alert error" role="alert" hidden>
+              <strong>That file could not be checked.</strong>
+              <span id="file-error-message"></span>
+              No verdict was produced.
+            </div>
+            <label for="file-mode"><strong>Check as</strong></label>
+            <select id="file-mode" name="mode">
+              <option value="single" selected>Single article (.txt, .pdf, .docx), with live sources</option>
+              <option value="batch">Batch (secondary): .txt lines or .csv rows, results table</option>
+            </select>
+            <p class="small">Single article extracts the text from your
+            .txt, .pdf or .docx file and checks it with automatic live
+            sources. Scanned-image PDFs and Word files with macros
+            cannot be read; paste the text instead if that happens.
+            Batch checks many items at once (one per .txt line, or a
+            .csv <code>text</code> column) and returns a table with a
+            reason for any row that fails, plus a CSV download. Live
+            web check is not run per batch row.</p>
+            <div class="buttons">
+              <button type="submit" class="primary" id="batch-btn">
+                <span class="btn-label">Check file</span>
+                <span class="spinner" hidden aria-hidden="true"></span>
+              </button>
+              <button type="button" id="batch-download" hidden>Download results CSV</button>
+            </div>
+            <div id="batch-results" class="batch-results"></div>
+          </form>
+
+          <div id="error-box" class="alert error" role="alert" {% if not error %}hidden{% endif %}>
+            {{ error or '' }}
+          </div>
+
+          <div id="result" {% if not result %}hidden{% endif %}>
+            <p id="result-source" class="small" hidden></p>
+            <div id="fetched-article" class="fetched-article" hidden>
+              
+              <h3 id="fetched-title"></h3>
+              <p class="small fetched-meta">
+                <span id="fetched-domain"></span>
+                <span id="fetched-date"></span>
+              </p>
+              <p class="small fetched-url-line">
+                <a id="fetched-url" href="#" target="_blank" rel="noopener noreferrer"></a>
+              </p>
+              <blockquote id="fetched-extract"></blockquote>
+              <p class="small">This is the text that was checked. If it is
+              not the story you meant, paste the correct text instead.</p>
+            </div>
+            <div class="claim-checked">
+              <h3 class="result-heading">Evidence inspector: claim checked</h3>
+              <div class="highlight-box" id="highlighted-text" {% if not result %}hidden{% endif %}>{% if result %}{{ submitted_text or '' }}{% endif %}</div>
+              <p class="highlight-legend">
+                <span><mark class="hl-fake">word</mark> leans fake (solid underline)</span>
+                <span><mark class="hl-real">word</mark> leans real (dotted underline)</span>
+              </p>
+            </div>
+            <!-- Assessment. -->
+            <div class="verdict {{ result.verdict if result else '' }}{{ ' uncertain' if result and result.uncertain else '' }}" id="verdict-box">
+              <div class="verdict-main">
+                <span class="verdict-kicker">Assessment</span>
+                <span id="verdict-label">{{ result.verdict_label if result else '' }}</span>
+              </div>
+              <div class="rating-box" id="rating-box" role="img"
+                   aria-label="{% if result %}Rating: {{ result.fake_probability }} percent fake, {{ result.real_probability }} percent real{% if result.uncertain %}, uncertain{% endif %}{% else %}Rating{% endif %}">
+                <span class="rating-title">Rating</span>
+                <span id="confidence">{% if result %}{{ result.confidence }}% confidence{% endif %}</span>
+                <div class="confidence-track" aria-hidden="true">
+                  <div id="confidence-bar" class="confidence-fill {{ result.verdict if result else '' }}"
+                       {% if result %}data-width="{{ result.confidence }}"{% endif %}></div>
+                </div>
+                <div class="stacked-bar" aria-hidden="true"><div id="stacked-real" class="stacked-real" style="width:{% if result %}{{ result.real_probability }}{% else %}50{% endif %}%"></div><div id="stacked-fake" class="stacked-fake" style="width:{% if result %}{{ result.fake_probability }}{% else %}50{% endif %}%"></div></div>
+                <div class="stacked-legend"><span>Real</span><span>Fake</span></div>
+                <div class="prob-row">
+                  <span>Real</span>
+                  <div class="bar"><div id="real-bar" class="fill real-fill"
+                       {% if result %}data-width="{{ result.real_probability }}"{% endif %}></div></div>
+                  <span id="real-pct">{% if result %}{{ result.real_probability }}%{% endif %}</span>
+                </div>
+                <div class="prob-row">
+                  <span>Fake</span>
+                  <div class="bar"><div id="fake-bar" class="fill fake-fill"
+                       {% if result %}data-width="{{ result.fake_probability }}"{% endif %}></div></div>
+                  <span id="fake-pct">{% if result %}{{ result.fake_probability }}%{% endif %}</span>
+                </div>
+              </div>
+            </div>
+
+            <p id="uncertain-note" class="uncertain-note" {% if not (result and result.uncertain) %}hidden{% endif %}>{% if result and result.uncertain %}{{ result.uncertainty_reason }}{% endif %}</p>
+
+            {% if not is_logged_in %}
+            <p class="small guest-note">Checking as guest. This result was
+            not saved. <a href="/login">Log in</a> to save history.</p>
+            {% endif %}
+
+            <section class="result-dashboard" aria-labelledby="dashboard-title">
+              <div class="dashboard-heading">
+                <h3 id="dashboard-title">Evidence at a glance</h3>
+                <p class="small">Four views of this check. Detailed evidence follows below.</p>
+              </div>
+              <div class="dashboard-grid">
+                <article class="dashboard-card">
+                  <h4>Linguistic signals</h4>
+                  <dl class="signal-list">
+                    <div><dt>Average sentence</dt><dd id="dash-avg-sentence">{% if result %}{{ result.linguistic_features.avg_sentence_length }} words{% endif %}</dd></div>
+                    <div><dt>Average word</dt><dd id="dash-avg-word">{% if result %}{{ result.linguistic_features.avg_word_length }} letters{% endif %}</dd></div>
+                    <div><dt>Capital letters</dt><dd id="dash-capitals">{% if result %}{{ result.linguistic_features.capital_letter_ratio }}%{% endif %}</dd></div>
+                    <div><dt>Exclamations</dt><dd id="dash-exclamations">{% if result %}{{ result.linguistic_features.exclamation_count }}{% endif %}</dd></div>
+                    <div><dt>Unique words</dt><dd id="dash-unique">{% if result %}{{ result.linguistic_features.unique_word_ratio }}%{% endif %}</dd></div>
+                  </dl>
+                  <p class="small">Writing-style context only. These signals do not change the verdict.</p>
+                </article>
+                <article class="dashboard-card">
+                  <h4>Source and domain trust</h4>
+                  <dl class="signal-list">
+                    <div><dt>Sources found</dt><dd id="dash-sources">{% if result and result.live_check %}{{ result.live_check.total_sources }}{% endif %}</dd></div>
+                    <div><dt>Trusted outlets</dt><dd id="dash-trusted">{% if result and result.live_check %}{{ result.live_check.trusted_count }}{% endif %}</dd></div>
+                    <div><dt>Fact-checks</dt><dd id="dash-fact-checks">{% if result and result.live_check %}{{ result.live_check.fact_check_count }}{% endif %}</dd></div>
+                    <div><dt>Other sites</dt><dd id="dash-other">{% if result and result.live_check %}{{ result.live_check.results|selectattr('source_type', 'equalto', 'other')|list|length }}{% endif %}</dd></div>
+                  </dl>
+                  <p class="small" id="dash-domains">{% if result and result.live_check and result.live_check.trusted_sources %}Trusted domains: {{ result.live_check.trusted_sources|join(', ') }}.{% elif result %}No trusted domain in the live results.{% endif %}</p>
+                </article>
+                <article class="dashboard-card">
+                  <h4>Cross-reference and fact-check</h4>
+                  <p class="dashboard-lead" id="dash-cross-label">{% if result and result.combined_assessment %}{{ result.combined_assessment.label }}{% endif %}</p>
+                  <p class="small" id="dash-cross-text">{% if result and result.combined_assessment %}{{ result.combined_assessment.text }}{% endif %}</p>
+                  <p class="small"><a href="#live-evidence">Read the numbered live sources</a></p>
+                </article>
+                <article class="dashboard-card">
+                  <h4>Model explanation</h4>
+                  <p class="small">TF-IDF value multiplied by the Logistic Regression coefficient for each word or phrase.</p>
+                  <div class="dashboard-words">
+                    <div><h5 class="fake-legend">Towards fake</h5><ul id="dash-fake-words">{% if result %}{% for w in result.top_fake_words[:3] %}<li>{{ w.word }} <span class="score">({{ w.score }})</span></li>{% endfor %}{% endif %}</ul></div>
+                    <div><h5 class="real-legend">Towards real</h5><ul id="dash-real-words">{% if result %}{% for w in result.top_real_words[:3] %}<li>{{ w.word }} <span class="score">({{ w.score }})</span></li>{% endfor %}{% endif %}</ul></div>
+                  </div>
+                </article>
+              </div>
+            </section>
+
+            <div class="explain">
+              
+              <h3>Words that influenced this result</h3>
+              <div class="words">
+                <div>
+                  <h4 class="fake-legend">Pushing towards Fake</h4>
+                  <ul id="fake-words" class="word-chips">
+                    {% if result %}{% for w in result.top_fake_words %}
+                      <li>{{ w.word }} <span class="score">({{ w.score }})</span></li>
+                    {% endfor %}{% endif %}
+                  </ul>
+                </div>
+                <div>
+                  <h4 class="real-legend">Pushing towards Real</h4>
+                  <ul id="real-words" class="word-chips">
+                    {% if result %}{% for w in result.top_real_words %}
+                      <li>{{ w.word }} <span class="score">({{ w.score }})</span></li>
+                    {% endfor %}{% endif %}
+                  </ul>
+                </div>
+              </div>
+              <p class="small" id="stats">
+                {% if result %}
+                  Words: {{ result.stats.words }} &middot;
+                  Characters: {{ result.stats.characters }} &middot;
+                  Sentences: {{ result.stats.sentences }}
+                {% endif %}
+              </p>
+            </div>
+
+            <!-- Live evidence, numbered. -->
+            <div class="live-check" id="live-evidence">
+              
+              <div class="live-check-heading">
+                <h3>Live sources</h3>
+                <p class="small">Checked automatically with every text, link
+              and article-file check.</p>
+              </div>
+              <div id="combined-assessment" {% if not (result and result.combined_assessment) %}hidden{% endif %}>
+                <h4 id="combined-label">{% if result and result.combined_assessment %}{{ result.combined_assessment.label }}{% endif %}</h4>
+                <p id="combined-text">{% if result and result.combined_assessment %}{{ result.combined_assessment.text }}{% endif %}</p>
+              </div>
+              <div id="live-check-panel" {% if not (result and result.live_check) %}hidden{% endif %}>
+                <p id="live-check-summary">{% if result and result.live_check %}{{ result.live_check.summary or result.live_check.error or '' }}{% endif %}</p>
+                <div class="live-check-meta" id="live-check-meta">
+                  {% if result and result.live_check and result.live_check.status == 'ok' %}
+                  <span>Sources found: {{ result.live_check.total_sources }}</span>
+                  <span>Trusted outlets: {{ result.live_check.trusted_count }}</span>
+                  <span>Fact-checks: {{ result.live_check.fact_check_count }}</span>
+                  {% endif %}
+                </div>
+                <ol id="live-check-results" class="live-check-results">
+                  {% if result and result.live_check %}
+                  {% for item in result.live_check.results %}
+                  <li class="live-result">
+                    <div class="live-result-head">
+                      <span class="source-chip {{ 'fact-check' if item.source_type == 'fact_check' else item.source_type }}">{{ 'Fact-check' if item.source_type == 'fact_check' else item.source_type|title }}</span>
+                      <span class="domain">{{ item.domain }}</span>
+                    </div>
+                    {% if item.url.startswith('https://') or item.url.startswith('http://') %}
+                    <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.title }}</a>
+                    {% else %}<strong>{{ item.title }}</strong>{% endif %}
+                    {% if item.snippet %}<p>{{ item.snippet }}</p>{% endif %}
+                  </li>
+                  {% endfor %}
+                  {% endif %}
+                </ol>
+                <p class="small live-check-disclaimer" id="live-check-disclaimer">{% if result and result.live_check %}{{ result.live_check.disclaimer }}{% endif %}</p>
+              </div>
+              <div id="person-context" {% if not (result and result.person_context and result.person_context.people) %}hidden{% endif %}>
+                <h4>Person mentioned</h4>
+                <div id="person-context-list">
+                  {% if result and result.person_context %}
+                  {% for person in result.person_context.people %}
+                  <div class="live-result">
+                    <strong>{{ person.name }}</strong>
+                    {% if person.description %}<p>{{ person.description }} ({{ person.description_source }})</p>{% endif %}
+                    {% if person.wikipedia %}<p>{{ person.wikipedia.snippet }}</p>
+                    <p class="small"><a href="{{ person.wikipedia.url }}" target="_blank" rel="noopener noreferrer">Wikipedia</a>{% if person.wikidata_url %} · <a href="{{ person.wikidata_url }}" target="_blank" rel="noopener noreferrer">Wikidata</a>{% endif %}</p>{% endif %}
+                    {% for source in person.claim_sources %}
+                    <p class="small">{{ 'Fact-check' if source.source_type == 'fact_check' else 'Trusted' }}: <a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">{{ source.title }}</a> ({{ source.domain }})</p>
+                    {% endfor %}
+                    {% for review in person.fact_checks %}
+                    <p class="small">Fact-check{% if review.publisher %} by {{ review.publisher }}{% endif %}{% if review.rating %}: {{ review.rating }}{% endif %}: <a href="{{ review.url }}" target="_blank" rel="noopener noreferrer">{{ review.title or review.claim }}</a></p>
+                    {% endfor %}
+                  </div>
+                  {% endfor %}
+                  {% endif %}
+                </div>
+                <p class="small" id="person-context-disclaimer">{% if result and result.person_context %}{{ result.person_context.disclaimer }}{% endif %}</p>
+              </div>
+            </div>
+
+
+            <div class="unverified">
+              <h3 class="result-heading">What we could not verify</h3>
+              <ul class="limit-list">
+                <li>The assessment reads writing patterns. It cannot prove
+                a claim true or false.</li>
+                <li>Short claims carry little signal and are marked
+                Uncertain rather than forced into a verdict.</li>
+                <li>No matching live coverage does not prove a story
+                false. It may be new, local, or not indexed yet.</li>
+                <li>Images, video, audio and the original source of a
+                forwarded message are not checked.</li>
+              </ul>
+              <p class="small checked-by">Checked by the AIML model and
+              live sources. <a href="/about">Methodology</a> ·
+              <a href="/about#corrections">Report an error</a></p>
+            </div>
+
+            {% if is_logged_in %}
+            <div class="result-actions">
+              <span>Was this prediction correct?</span>
+              <button type="button" id="feedback-correct">Yes, correct</button>
+              <button type="button" id="feedback-incorrect">No, incorrect</button>
+              <a id="report-link" class="button-link" href="#" hidden>Download report</a>
+              <span id="feedback-message" class="small" role="status"></span>
+            </div>
+            {% endif %}
+
+          </div>
+        </section>
+      </div>
+
+      <!-- Right rail. -->
+      <aside class="rail" aria-label="Rating guide">
+        <section class="rail-box">
+          <h2>The rating scale</h2>
+          <ol class="rating-scale">
+            <li>
+              <span class="stamp-word real">Likely Real</span>
+              <p>The writing looks like genuine reporting.</p>
+            </li>
+            <li>
+              <span class="stamp-word uncertain">Uncertain</span>
+              <p>Short or borderline. Check the live sources before sharing.</p>
+            </li>
+            <li>
+              <span class="stamp-word uncertain">Unverified</span>
+              <p>Not enough evidence to judge. That is a result, not an error.</p>
+            </li>
+            <li>
+              <span class="stamp-word fake">Likely Fake</span>
+              <p>The writing looks like fabricated news.</p>
+            </li>
+          </ol>
+        </section>
+        <section class="rail-box">
+          <h2>How the verdict reads</h2>
+          <p>Confidence is how strongly the writing leans one way. It is
+          not a measure of truth.</p>
+          <p>A high score on a short claim still needs a source.</p>
+        </section>
+        <section class="rail-box">
+          <h2>Sources</h2>
+          <p>Live sources are checked automatically with every text, link
+          and article-file check and listed, numbered, under the verdict.</p>
+          <p>No matching coverage does not prove a story false. It may be
+          new, local, or not indexed yet.</p>
+        </section>
+      </aside>
+    </div>
 
     {% if is_logged_in %}
-    <section class="card" id="analyzer">
-      <div class="card-heading">
-        <div>
-          <h2>News Analyzer</h2>
-          <p>Paste text, fetch a public article link, or check a whole file at once. Then cross-check the result against live web coverage.</p>
-        </div>
-        <div class="tabs" role="tablist" aria-label="Input type">
-          <button type="button" class="tab active" id="tab-text">Paste text</button>
-          <button type="button" class="tab" id="tab-url">Article URL</button>
-          <button type="button" class="tab" id="tab-batch">Batch file</button>
-        </div>
-      </div>
-
-      <form id="predict-form" action="/predict" method="post">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label for="news-text"><strong>News text</strong></label>
-        <textarea id="news-text" name="text" rows="8" maxlength="20000"
-          placeholder="Paste the headline and a few lines of the news here...">{{ submitted_text or '' }}</textarea>
-        <div class="textarea-meta">
-          <span>Longer text gives a more reliable result.</span>
-          <span id="char-count">0 / 20,000 characters</span>
-        </div>
-
-        <div class="buttons">
-          <button type="submit" class="primary" id="check-btn">
-            <span class="btn-label">Check News</span>
-            <span class="spinner" hidden aria-hidden="true"></span>
-          </button>
-          <button type="button" id="example-fake">Try a Fake Example</button>
-          <button type="button" id="example-real">Try a Real Example</button>
-          <button type="button" id="clear-btn">Clear</button>
-        </div>
-      </form>
-
-      <form id="url-form" hidden>
-        <label for="news-url"><strong>News article link</strong></label>
-        <div class="url-row">
-          <input type="url" id="news-url" placeholder="https://example.com/news-article" autocomplete="off">
-          <button type="submit" class="primary" id="url-btn">
-            <span class="btn-label">Fetch &amp; Check</span>
-            <span class="spinner" hidden aria-hidden="true"></span>
-          </button>
-        </div>
-        <p class="small">Needs internet. Some websites block automated access — if that happens, paste the article text instead.</p>
-      </form>
-
-      <form id="batch-form" hidden>
-        <label for="batch-file"><strong>News file (.txt or .csv)</strong></label>
-        <input type="file" id="batch-file" accept=".txt,.csv">
-        <p class="small">One news item per line in a .txt file, or a .csv
-        file with a <code>text</code> column. Maximum 100 items, 1 MB.
-        Results are saved to your history.</p>
-        <div class="buttons">
-          <button type="submit" class="primary" id="batch-btn">
-            <span class="btn-label">Check All</span>
-            <span class="spinner" hidden aria-hidden="true"></span>
-          </button>
-          <button type="button" id="batch-download" hidden>Download results CSV</button>
-        </div>
-        <div id="batch-results" class="batch-results"></div>
-      </form>
-
-      <div id="error-box" class="alert error" role="alert" {% if not error %}hidden{% endif %}>
-        {{ error or '' }}
-      </div>
-
-      <div id="result" {% if not result %}hidden{% endif %}>
-        <div class="verdict {{ result.verdict if result else '' }}" id="verdict-box">
-          <div>
-            <span class="verdict-kicker">Model verdict</span>
-            <span id="verdict-label">{{ result.verdict_label if result else '' }}</span>
-          </div>
-          <span id="confidence">{% if result %}{{ result.confidence }}% confidence{% endif %}</span>
-        </div>
-
-        <div class="confidence-track" aria-hidden="true">
-          <div id="confidence-bar" class="confidence-fill {{ result.verdict if result else '' }}"
-               {% if result %}data-width="{{ result.confidence }}"{% endif %}></div>
-        </div>
-
-        <div class="prob-row">
-          <span>Real</span>
-          <div class="bar"><div id="real-bar" class="fill real-fill"
-               {% if result %}data-width="{{ result.real_probability }}"{% endif %}></div></div>
-          <span id="real-pct">{% if result %}{{ result.real_probability }}%{% endif %}</span>
-        </div>
-        <div class="prob-row">
-          <span>Fake</span>
-          <div class="bar"><div id="fake-bar" class="fill fake-fill"
-               {% if result %}data-width="{{ result.fake_probability }}"{% endif %}></div></div>
-          <span id="fake-pct">{% if result %}{{ result.fake_probability }}%{% endif %}</span>
-        </div>
-
-        <div class="result-actions">
-          <span>Was this prediction correct?</span>
-          <button type="button" id="feedback-correct">Yes, correct</button>
-          <button type="button" id="feedback-incorrect">No, incorrect</button>
-          <a id="report-link" class="button-link" href="#" hidden>Download report</a>
-          <span id="feedback-message" class="small" role="status"></span>
-        </div>
-
-        <div class="live-check">
-          <div class="live-check-heading">
-            <div>
-              <h3>Web evidence</h3>
-              <p class="small">Search the live web for coverage of this
-              story. This is separate evidence — it does not change the
-              model verdict above. Needs internet.</p>
-            </div>
-            <button type="button" class="primary" id="live-check-btn">
-              <span class="btn-label">Check Live on Web</span>
-              <span class="spinner" hidden aria-hidden="true"></span>
-            </button>
-          </div>
-          <div id="live-check-panel" hidden>
-            <p id="live-check-summary"></p>
-            <div class="live-check-meta" id="live-check-meta"></div>
-            <div id="live-check-results" class="live-check-results"></div>
-            <p class="small live-check-disclaimer" id="live-check-disclaimer"></p>
-          </div>
-        </div>
-
-        <h3>Why this result?</h3>
-        <p class="small">
-          These words in your text pushed the model the most.
-          Score = TF-IDF value &times; model weight for that word.
-          <span class="legend fake-legend">Red</span> pushes towards fake,
-          <span class="legend real-legend">green</span> pushes towards real.
-        </p>
-        <div class="highlight-box" id="highlighted-text" hidden></div>
-        <div class="words">
-          <div>
-            <h4>Pushing towards Fake</h4>
-            <ul id="fake-words" class="word-chips">
-              {% if result %}{% for w in result.top_fake_words %}
-                <li>{{ w.word }} <span class="score">({{ w.score }})</span></li>
-              {% endfor %}{% endif %}
-            </ul>
-          </div>
-          <div>
-            <h4>Pushing towards Real</h4>
-            <ul id="real-words" class="word-chips">
-              {% if result %}{% for w in result.top_real_words %}
-                <li>{{ w.word }} <span class="score">({{ w.score }})</span></li>
-              {% endfor %}{% endif %}
-            </ul>
-          </div>
-        </div>
-
-        <p class="small" id="stats">
-          {% if result %}
-            Words: {{ result.stats.words }} &middot;
-            Characters: {{ result.stats.characters }} &middot;
-            Sentences: {{ result.stats.sentences }}
-          {% endif %}
-        </p>
-
-        <h3>Writing-style signals</h3>
-        <p class="small">Computed from your text for information only.
-        These signals do <strong>not</strong> change the model verdict.</p>
-        <div class="linguistic-grid" id="linguistic-grid">
-          {% if result %}
-          <div><span>Avg sentence length</span><strong>{{ result.linguistic_features.avg_sentence_length }} words</strong></div>
-          <div><span>Capital letters</span><strong>{{ result.linguistic_features.capital_letter_ratio }}%</strong></div>
-          <div><span>Exclamation marks</span><strong>{{ result.linguistic_features.exclamation_count }}</strong></div>
-          <div><span>Question marks</span><strong>{{ result.linguistic_features.question_count }}</strong></div>
-          <div><span>Unique words</span><strong>{{ result.linguistic_features.unique_word_ratio }}%</strong></div>
-          <div><span>Avg word length</span><strong>{{ result.linguistic_features.avg_word_length }}</strong></div>
-          {% endif %}
-        </div>
-      </div>
-    </section>
-
     <section class="card" id="history">
       <div class="card-heading">
-        <div>
-          <h2>Recent Checks</h2>
-          <p>Saved to your account history.</p>
-        </div>
+        <h2>Recent checks</h2>
         <button type="button" id="refresh-history">Refresh</button>
       </div>
       <div id="history-list" class="history-list">
         <p class="small">Loading history…</p>
       </div>
     </section>
-
     {% endif %}
-
-    {% if info %}
-    <section class="card" id="model">
-      <h2>Model Performance</h2>
-      <p class="small">
-        Values are read from <code>model/metrics.json</code>, not typed into
-        this page. Four classifiers were compared and selected by
-        {{ info.selection_method }}.
-      </p>
-      <div class="metric-grid">
-        <div><span>Algorithm</span><strong>{{ info.algorithm }}</strong></div>
-        <div><span>Accuracy</span><strong>{{ "%.2f"|format(info.accuracy * 100) }}%</strong></div>
-        <div><span>Precision (fake)</span><strong>{{ info.precision }}</strong></div>
-        <div><span>Recall (fake)</span><strong>{{ info.recall }}</strong></div>
-        <div><span>F1 score</span><strong>{{ info.f1 }}</strong></div>
-        <div><span>Mean 5-fold CV F1</span><strong>{{ info.cv_f1_mean }}</strong></div>
-        <div><span>Training articles</span><strong>{{ "{:,}".format(info.train_articles) }}</strong></div>
-        <div><span>Test articles</span><strong>{{ "{:,}".format(info.test_articles) }}</strong></div>
-      </div>
-
-      <div class="two-column">
-        <div>
-          <h3>Confusion Matrix</h3>
-          <table class="matrix" aria-label="Confusion matrix">
-            <tr><th></th><th>Predicted Real</th><th>Predicted Fake</th></tr>
-            <tr><th>Actual Real</th><td class="good">{{ "{:,}".format(info.confusion_matrix[0][0]) }}</td><td class="bad">{{ info.confusion_matrix[0][1] }}</td></tr>
-            <tr><th>Actual Fake</th><td class="bad">{{ info.confusion_matrix[1][0] }}</td><td class="good">{{ "{:,}".format(info.confusion_matrix[1][1]) }}</td></tr>
-          </table>
-          <p class="small">Only {{ info.confusion_matrix[0][1] + info.confusion_matrix[1][0] }} mistakes out of {{ "{:,}".format(info.test_articles) }} test articles.</p>
-        </div>
-        <div>
-          <h3>Model Comparison</h3>
-          <table>
-            <tr><th>Model</th><th>Accuracy</th><th>F1</th><th>CV F1</th></tr>
-            {% for row in info.comparison %}
-            <tr{% if row.selected %} class="selected-row"{% endif %}>
-              <td>{{ row.name }}{% if row.selected %} ✓{% endif %}</td>
-              <td>{{ "%.2f"|format(row.accuracy * 100) }}%</td>
-              <td>{{ row.f1 }}</td>
-              <td>{{ row.cv_f1_mean }}</td>
-            </tr>
-            {% endfor %}
-          </table>
-        </div>
-      </div>
-    </section>
-    {% endif %}
-
-    <section class="card" id="about">
-      <h2>How It Works</h2>
-      <ol class="steps">
-        <li><strong>Clean</strong><span>Lowercase the text and remove URLs, punctuation and extra spaces — exactly as during training.</span></li>
-        <li><strong>TF-IDF</strong><span>Convert text into 20,000 numeric features: single words and two-word phrases.</span></li>
-        <li><strong>Classify</strong><span>Logistic Regression estimates P(real) and P(fake); the larger probability becomes the verdict.</span></li>
-        <li><strong>Explain</strong><span>Each word's contribution is TF-IDF value × model weight, so the decision can be inspected.</span></li>
-        <li><strong>Save &amp; learn</strong><span>Checks and user feedback are stored in SQLite for history and later analysis.</span></li>
-      </ol>
-      <p class="small">
-        Limitation: this model learns writing patterns from its
-        training data; it does not verify facts. Always verify important
-        news from a trusted source before sharing it.
-      </p>
-    </section>
   </main>
 
   <footer>
-    <div class="container">
-      <p><strong>AIML-Based Fake News Detection System</strong> · Version {{ version }}</p>
-      <p>Built by Soham Santosh Bankar, Abhijit Rohidas Gadade,
-         Sarthak Dattatray Zagare and Sanket Arvind Khandagale</p>
+    <div class="container colophon">
+      <p class="colophon-name">AIML-Based Fake News Detection</p>
+      <p>© 2026 AIML-Based Fake News Detection System · Version {{ version }}</p>
+      <p><a href="/">Check news</a> · <a href="/about">About</a> ·
+      <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms</a></p>
+      <p class="colophon-note">A verdict is a signal, not proof. Verify before sharing.</p>
+      {% include "_share.html" %}
     </div>
   </footer>
-
-  <script type="application/json" id="example-data">
-    {"fake": {{ example_fake | tojson }}, "real": {{ example_real | tojson }}}
-  </script>
   <script src="{{ url_for('static', filename='script.js') }}"></script>
 </body>
 </html>

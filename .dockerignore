@@ -13,3 +13,6 @@ tests/
 docs/
 *.md
 !README.md
+.env.*
+*.db
+*.sqlite3

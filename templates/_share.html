@@ -1,0 +1,4 @@
+{# WhatsApp share: plain link, no script, no tracking. The shared
+   text carries the canonical URL so WhatsApp renders the OG preview
+   tags from _seo_head.html. #}
+<p class="share-line">Share on <a href="https://wa.me/?text={{ ('Check whether a news story is real or fake: ' ~ seo_canonical_url)|urlencode }}" target="_blank" rel="noopener noreferrer">WhatsApp</a></p>

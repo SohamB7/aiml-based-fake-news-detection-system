@@ -3,28 +3,57 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Log in — AIML-Based Fake News Detection</title>
+  <title>Log in - AIML-Based Fake News Detection</title>
+  <meta name="description" content="Log in to the AIML-Based Fake News Detection System to check news and view your history.">
+  {% include "_seo_head.html" %}
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='ui.js') }}"></script>
 </head>
 <body>
-  <header class="site-header"><div class="container header-inner">
-    <div class="brand"><div class="brand-mark" aria-hidden="true">FN</div>
-      <div><strong>AIML-Based Fake News Detection</strong><span>AI-Powered News Verification</span></div></div>
-    <nav aria-label="Page sections"><a href="/">Home</a><a href="/register">Create account</a></nav>
-  </div></header>
+  <header class="site-header">
+    <div class="container masthead">
+      <div class="edition-line">
+        <span>Pune</span>
+        <span data-dateline>News check</span>
+        <span>Fact Check Edition</span>
+      </div>
+      <a class="wordmark" href="/" aria-label="Home">AIML-Based Fake News Detection</a>
+      <div class="nav-rule">
+        <nav aria-label="Page sections">
+          <a href="/">Check news</a>
+          <a href="/about">About</a>
+          <a href="/register">Create account</a>
+        </nav>
+      </div>
+    </div>
+  </header>
   <main class="container">
     <section class="card auth-card">
       <h1 class="auth-title">Welcome back</h1>
-      <p class="subtitle">Log in to check news, see your history and download reports.</p>
+      
       {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
       <form method="post" action="/login" novalidate>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="hp-field" aria-hidden="true">
+          <label>Leave this field blank
+            <input type="text" name="company_website" tabindex="-1"
+                   autocomplete="off"></label>
+        </div>
         <label for="email"><strong>Email</strong></label>
         <input type="email" id="email" name="email" value="{{ email or '' }}"
                autocomplete="email" required autofocus>
         <label for="password"><strong>Password</strong></label>
-        <input type="password" id="password" name="password"
-               autocomplete="current-password" required>
+        <div class="password-field">
+          <input type="password" id="password" name="password" class="password-input"
+                 autocomplete="current-password" required>
+          <button type="button" class="password-toggle" data-password-toggle
+                  aria-label="Show password" aria-pressed="false">Show</button>
+        </div>
+        <label class="remember-row" for="remember-me">
+          <input type="checkbox" id="remember-me" name="remember_me" value="on">
+          Remember me for 7 days on this device
+        </label>
         <div class="buttons">
           <button type="submit" class="primary">Log in</button>
           <a class="button-link" href="/register">New here? Create an account</a>
@@ -34,6 +63,14 @@
       available in this release.</p>
     </section>
   </main>
-  <footer><div class="container"><p>AIML-Based Fake News Detection System · Version {{ version }}</p></div></footer>
+  <footer>
+    <div class="container colophon">
+      <p class="colophon-name">AIML-Based Fake News Detection</p>
+      <p>© 2026 AIML-Based Fake News Detection System · Version {{ version }}</p>
+      <p><a href="/">Check news</a> · <a href="/about">About</a> ·
+      <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms</a></p>
+      <p class="colophon-note">A verdict is a signal, not proof. Verify before sharing.</p>
+    </div>
+  </footer>
 </body>
 </html>

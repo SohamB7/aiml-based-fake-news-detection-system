@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Page not found - AIML-Based Fake News Detection</title>
+  <meta name="description" content="The page you requested does not exist on the AIML-Based Fake News Detection System.">
+  {% include "_seo_head.html" %}
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='ui.js') }}"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container masthead">
+      <div class="edition-line">
+        <span>Pune</span>
+        <span data-dateline>News check</span>
+        <span>Fact Check Edition</span>
+      </div>
+      <a class="wordmark" href="/" aria-label="Home">AIML-Based Fake News Detection</a>
+      <div class="nav-rule">
+        <nav aria-label="Page sections">
+          <a href="/">Check news</a>
+          <a href="/about">About</a>
+        </nav>
+      </div>
+    </div>
+  </header>
+  <main class="container">
+    <section class="card auth-card">
+      <h1 class="auth-title">404 - Page not found</h1>
+      <p class="subtitle">That page does not exist. It may have been moved, or the link may be wrong.</p>
+      <div class="buttons">
+        <a class="button-link primary-link" href="/">Back to home</a>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="container colophon">
+      <p class="colophon-name">AIML-Based Fake News Detection</p>
+      <p>© 2026 AIML-Based Fake News Detection System · Version {{ version }}</p>
+      <p><a href="/">Check news</a> · <a href="/about">About</a> ·
+      <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms</a></p>
+      <p class="colophon-note">A verdict is a signal, not proof. Verify before sharing.</p>
+    </div>
+  </footer>
+</body>
+</html>

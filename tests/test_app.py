@@ -20,8 +20,7 @@ TEST_PASSWORD = "TestPass123"
 
 
 class AuthClient(FlaskClient):
-    """Test client that sends the CSRF token on POSTs automatically,
-    exactly like our JavaScript does with the X-CSRFToken header."""
+    """Test client that sends the CSRF token on POSTs automatically,"""
 
     csrf_token_value = None
 
@@ -50,7 +49,7 @@ def csrf(client):
 def register(client, email=TEST_EMAIL, password=TEST_PASSWORD, name="Test User"):
     csrf(client)
     return client.post("/register", data={
-        "name": name, "email": email, "password": password,
+        "name": name, "email": email, "password": password, "consent": "on",
         "csrf_token": client.csrf_token_value,
     })
 
@@ -58,7 +57,7 @@ def register(client, email=TEST_EMAIL, password=TEST_PASSWORD, name="Test User")
 def login(client, email=TEST_EMAIL, password=TEST_PASSWORD):
     csrf(client)
     return client.post("/login", data={
-        "email": email, "password": password,
+        "email": email, "password": password, "consent": "on",
         "csrf_token": client.csrf_token_value,
     })
 
@@ -84,15 +83,15 @@ def test_home_page_loads_for_guest(guest):
     response = guest.get("/")
     assert response.status_code == 200
     assert b"Fake News Detection" in response.data
-    assert b"AI-Powered News Verification" in response.data
+    assert b"Is this news real or fake?" in response.data
     assert b"Create account" in response.data
 
 
 def test_home_page_shows_analyzer_when_logged_in(client):
     response = client.get("/")
     assert response.status_code == 200
-    assert b"News Analyzer" in response.data
-    assert b"Confusion Matrix" in response.data
+    assert b"Is this news real or fake?" in response.data
+    assert b"Recent checks" in response.data  # history, no model marketing
 
 
 def test_fake_example_is_predicted_fake(client):
@@ -100,7 +99,7 @@ def test_fake_example_is_predicted_fake(client):
     assert response.status_code == 200
     data = response.get_json()
     assert data["verdict"] == "fake"
-    assert data["confidence"] == 76.7
+    assert data["confidence"] == 89.58
     assert data["fake_probability"] > data["real_probability"]
     assert data["id"] >= 1
 
@@ -110,13 +109,13 @@ def test_real_example_is_predicted_real(client):
     assert response.status_code == 200
     data = response.get_json()
     assert data["verdict"] == "real"
-    assert data["confidence"] == 81.44
+    assert data["confidence"] == 97.35
 
 
 def test_legacy_api_alias_still_works(client):
     response = client.post("/api/predict", json={"text": EXAMPLE_FAKE})
     assert response.status_code == 200
-    assert response.get_json()["confidence"] == 76.7
+    assert response.get_json()["confidence"] == 89.58
     assert client.get("/api/health").status_code == 200
 
 
@@ -164,11 +163,10 @@ def test_health_is_public(guest):
     assert data["api_version"] == "v1"
 
 
-def test_api_docs_page(guest):
+def test_api_docs_page_removed(guest):
     response = guest.get("/api/docs")
-    assert response.status_code == 200
-    assert b"/api/v1/predict" in response.data
-    assert b"/api/v1/batch" in response.data
+    assert response.status_code == 404
+    assert b"/api/docs" not in guest.get("/").data
 # History, stats, feedback, report
 def test_history_and_stats_grow_after_checks(client):
     assert client.get("/api/v1/stats").get_json()["total_checks"] == 0
@@ -205,7 +203,7 @@ def test_report_download(client):
     assert response.status_code == 200
     assert "attachment" in response.headers["Content-Disposition"]
     body = response.get_data(as_text=True)
-    assert "Analysis Report" in body and "81.44" in body
+    assert "Analysis Report" in body and "97.35" in body
     assert client.get("/api/v1/report/9999").status_code == 404
 
 
@@ -262,7 +260,7 @@ def test_batch_json_texts(client):
     assert data["total"] == 3
     assert data["fake_count"] == 1 and data["real_count"] == 1
     assert data["error_count"] == 1
-    assert data["results"][0]["confidence"] == 76.7
+    assert data["results"][0]["confidence"] == 89.58
     # Batch rows are saved to history.
     assert client.get("/api/v1/stats").get_json()["total_checks"] == 2
 
@@ -291,7 +289,7 @@ def test_batch_csv_download_and_validation(client):
         json={"texts": [EXAMPLE_FAKE, EXAMPLE_REAL]})
     assert response.status_code == 200
     assert "text/csv" in response.content_type
-    assert "76.7" in response.get_data(as_text=True)
+    assert "89.58" in response.get_data(as_text=True)
 
     bad = client.post(
         "/api/v1/batch",
@@ -359,15 +357,17 @@ def test_lockout_after_five_failed_logins(guest):
     assert guest.get("/api/v1/stats").status_code == 401
 
 
-def test_auth_required_redirect_and_401(guest):
-    response = guest.post("/predict", data={"text": EXAMPLE_FAKE})
-    assert response.status_code == 302
-    assert "/login" in response.headers["Location"]
+def test_guest_predict_but_login_for_rest(guest):
+    csrf(guest)
     assert guest.post(
-        "/api/v1/predict", json={"text": EXAMPLE_FAKE}).status_code == 401
+        "/api/v1/predict", json={"text": EXAMPLE_FAKE}).status_code == 200
     assert guest.get("/api/v1/history").status_code == 401
-    assert guest.post(
-        "/api/v1/batch", json={"texts": [EXAMPLE_FAKE]}).status_code == 401
+    # Link/file are guest-allowed now (stricter caps, nothing saved);
+    # history/stats/feedback/report stay login-only.
+    batch = guest.post("/api/v1/batch", json={"texts": [EXAMPLE_FAKE]})
+    assert batch.status_code == 200
+    assert batch.get_json()["guest"] is True
+    assert batch.get_json()["saved"] is False
 
 
 def test_csrf_token_required(client):
@@ -557,7 +557,7 @@ def test_live_check_endpoint_unavailable_is_graceful(client, monkeypatch):
     # Model verdict path is unaffected by live-check failure.
     verdict = client.post(
         "/api/v1/predict", json={"text": EXAMPLE_REAL}).get_json()
-    assert verdict["confidence"] == 81.44
+    assert verdict["confidence"] == 97.35
 
 
 def test_live_check_requires_login(guest):
@@ -613,3 +613,289 @@ def test_live_check_bing_parser_and_fallback(monkeypatch):
                         lambda url, query: None)
     results, error = live_service.search_web("pune council budget")
     assert results == [] and "unavailable" in error
+
+
+# Uncertainty routing + honest mixed benchmark
+
+def test_short_true_claim_routes_to_uncertain(client):
+    # Short factual claim: too little style signal for a confident label.
+    resp = client.post("/api/v1/predict", json={
+        "text": "Sachin Tendulkar is the only cricketer to score "
+                "100 international centuries in cricket history."})
+    data = resp.get_json()
+    assert data["uncertain"] is True
+    assert data["needs_live_check"] is True
+    assert data["verdict_label"] == "Uncertain"
+
+
+def test_builtin_examples_stay_labelled(client):
+    for text, label in ((EXAMPLE_FAKE, "Likely Fake"),
+                        (EXAMPLE_REAL, "Likely Real")):
+        data = client.post(
+            "/api/v1/predict", json={"text": text}).get_json()
+        assert data["uncertain"] is False
+        assert data["verdict_label"] == label
+
+
+def test_metrics_carry_mixed_benchmark():
+    import json
+    metrics = json.loads(
+        (Path(__file__).resolve().parent.parent
+         / "model" / "metrics.json").read_text())
+    assert metrics["production_variant"] == "b_combined_unbalanced"
+    assert metrics["train_articles"] == 83767
+    assert metrics["models"]["logistic_regression"]["accuracy"] == 0.9792
+    mixed = metrics["mixed_benchmark"]["production_combined"]
+    assert mixed["macro_balanced_accuracy"] == 0.7136
+    assert "fp_rate" in mixed and "fn_rate" in mixed
+    assert set(mixed["slices"]) == {
+        "isot_test", "welfake_heldout", "liar_test", "fever_dev",
+        "fakenewsnet_titles", "probe"}
+    assert metrics["demo_claims"] == {
+        "fake_example_fake_pct": 89.58, "real_example_real_pct": 97.35}
+    assert metrics["sachin_claim"]["fake_pct"] == 64.73
+
+
+# Professional features: rating box, about, remember-me, JWT, Postgres
+
+def test_home_is_minimal_check_flow(guest):
+    body = guest.get("/").get_data(as_text=True)
+    assert "shield-icon" not in body and "brand-mark" not in body
+    assert "example-fake" not in body and "example-real" not in body
+    assert 'id="api-status"' in body
+    assert 'id="theme-toggle"' not in body
+    assert 'name="color-scheme" content="light dark"' in body
+    assert "Is this news real or fake?" in body
+    assert 'id="news-text"' in body and 'id="check-btn"' in body
+    # No project explanation in the main flow; it lives on About.
+    assert 'href="/about"' in body
+    for gone in ("feature-card", "How It Works", "Model Performance",
+                 "Data sources", "Reading the verdict"):
+        assert gone not in body
+
+
+def test_result_rating_markup_and_aria(client):
+    body = client.get("/").get_data(as_text=True)
+    assert 'id="rating-box"' in body
+    assert "donut" not in body
+    assert 'id="real-bar"' in body and 'id="fake-bar"' in body  # thin rules
+    # Server-rendered (no-JS) result carries the exact demo percentages.
+    csrf(client)
+    page = client.post("/predict", data={
+        "text": EXAMPLE_FAKE,
+        "csrf_token": client.csrf_token_value}).get_data(as_text=True)
+    assert "89.58 percent fake" in page
+    assert "10.42 percent real" in page
+
+
+def test_about_page_explains_project(guest):
+    response = guest.get("/about")
+    assert response.status_code == 200
+    body = response.get_data(as_text=True)
+    for section in ("Objective", "Problem statement", "How the system works",
+                    "Modules and features", "Datasets and honest coverage",
+                    "ISOT", "WELFake", "LIAR", "Tech stack", "Evaluation",
+                    "Limitations", "Future scope", "Team and guide",
+                    "Dr. G. G. Taware"):
+        assert section in body, section
+    assert 'href="/about"' in body
+
+
+def test_health_reports_model_ready_and_accuracy(guest):
+    data = guest.get("/api/v1/health").get_json()
+    assert data["model_ready"] is True
+    assert data["model_loaded"] is True  # original field kept
+    assert data["model"] == "logistic_regression"
+    assert data["model_accuracy"] == 0.9792
+    assert data["version"] and data["status"] == "ok"
+
+
+def _session_cookie_expiry(response):
+    from datetime import datetime, timezone
+    from email.utils import parsedate_to_datetime
+
+    for header in response.headers.getlist("Set-Cookie"):
+        if header.startswith("session=") and "Expires=" in header:
+            expires = header.split("Expires=", 1)[1].split(";", 1)[0]
+            return parsedate_to_datetime(expires), header
+    raise AssertionError("no session cookie with Expires header")
+
+
+def test_remember_me_extends_session_cookie(guest):
+    from datetime import datetime, timedelta, timezone
+
+    assert b'name="remember_me"' in guest.get("/login").data
+    register(guest)
+    csrf(guest)
+    guest.post("/logout", data={"csrf_token": guest.csrf_token_value})
+
+    csrf(guest)
+    response = guest.post("/login", data={
+        "email": TEST_EMAIL, "password": TEST_PASSWORD, "consent": "on",
+        "remember_me": "on", "csrf_token": guest.csrf_token_value})
+    assert response.status_code == 302
+    expires, header = _session_cookie_expiry(response)
+    assert expires > datetime.now(timezone.utc) + timedelta(days=6)
+    assert "HttpOnly" in header and "SameSite=Lax" in header
+
+    csrf(guest)
+    guest.post("/logout", data={"csrf_token": guest.csrf_token_value})
+    response = login(guest)  # no remember-me: short-lived cookie
+    expires, _header = _session_cookie_expiry(response)
+    assert expires < datetime.now(timezone.utc) + timedelta(hours=2)
+
+
+def test_remember_me_survives_idle_timeout(guest):
+    import time
+
+    register(guest)
+    csrf(guest)
+    guest.post("/logout", data={"csrf_token": guest.csrf_token_value})
+    csrf(guest)
+    guest.post("/login", data={
+        "email": TEST_EMAIL, "password": TEST_PASSWORD, "consent": "on",
+        "remember_me": "on", "csrf_token": guest.csrf_token_value})
+    with guest.session_transaction() as sess:
+        sess["last_activity"] = time.time() - 3600  # idle for an hour
+    assert guest.get("/api/v1/stats").status_code == 200
+
+    csrf(guest)
+    guest.post("/logout", data={"csrf_token": guest.csrf_token_value})
+    login(guest)  # default session: 30-minute idle timeout applies
+    with guest.session_transaction() as sess:
+        sess["last_activity"] = time.time() - 3600
+    assert guest.get("/api/v1/stats").status_code == 401
+
+
+def _issue_token(client, email=TEST_EMAIL, password=TEST_PASSWORD):
+    client.csrf_token_value = None  # token issue needs no CSRF token
+    return client.post("/api/v1/auth/token",
+                       json={"email": email, "password": password})
+
+
+def test_jwt_issue_and_bearer_predict_without_session(tmp_path):
+    flask_app = make_app(tmp_path)
+    with flask_app.test_client() as client:
+        register(client)
+        csrf(client)
+        client.post("/logout", data={"csrf_token": client.csrf_token_value})
+        response = _issue_token(client)
+        assert response.status_code == 200
+        payload = response.get_json()
+        assert payload["token_type"] == "Bearer"
+        assert payload["expires_in"] == 3600
+        token = payload["access_token"]
+        assert token.count(".") == 2
+
+    # Fresh client: no cookies at all, Bearer only, no CSRF header.
+    with flask_app.test_client() as api_client:
+        headers = {"Authorization": f"Bearer {token}"}
+        response = api_client.post(
+            "/api/v1/predict", json={"text": EXAMPLE_FAKE},
+            headers=headers)
+        assert response.status_code == 200
+        assert response.get_json()["confidence"] == 89.58
+        assert api_client.get(
+            "/api/v1/stats", headers=headers).status_code == 200
+        # Without token/CSRF guest predict is refused; stats need login.
+        assert api_client.post(
+            "/api/v1/predict", json={"text": EXAMPLE_FAKE}
+        ).status_code == 400
+        assert api_client.get("/api/v1/stats").status_code == 401
+
+
+def test_jwt_wrong_password_is_generic(guest):
+    register(guest)
+    wrong = _issue_token(guest, password="wrong1234")
+    unknown = _issue_token(guest, email="nobody@example.com",
+                           password="wrong1234")
+    assert wrong.status_code == unknown.status_code == 401
+    assert wrong.get_json() == unknown.get_json()
+    assert "Invalid email or password" in wrong.get_json()["error"]
+
+
+def test_jwt_expired_and_tampered_rejected(tmp_path):
+    from app.services import tokens
+
+    flask_app = make_app(tmp_path)
+    with flask_app.test_client() as client:
+        register(client)
+        user = {"id": 1, "name": "Test User", "email": TEST_EMAIL}
+        secret = flask_app.config["SECRET_KEY"]
+        expired = tokens.create_token(secret, user, expiry_seconds=-60)
+        good = tokens.create_token(secret, user, expiry_seconds=3600)
+        tampered = good[:-2] + ("aa" if not good.endswith("aa") else "bb")
+        for bad in (expired, tampered, "not-a-token"):
+            response = client.get(
+                "/api/v1/stats",
+                headers={"Authorization": f"Bearer {bad}"})
+            assert response.status_code == 401, bad
+        # A valid token works even alongside the session cookie.
+        response = client.get(
+            "/api/v1/stats", headers={"Authorization": f"Bearer {good}"})
+        assert response.status_code == 200
+
+
+def test_invalid_bearer_does_not_fall_back_to_session(client):
+    response = client.get(
+        "/api/v1/stats", headers={"Authorization": "Bearer garbage"})
+    assert response.status_code == 401
+
+
+def test_database_url_validation_and_placeholder_translation(tmp_path,
+                                                             monkeypatch):
+    import pytest as _pytest
+
+    from app.services import db as db_service
+
+    assert db_service.is_postgres_url("postgres://u:p@h/db")
+    assert db_service.is_postgres_url("postgresql://u:p@h/db")
+    assert not db_service.is_postgres_url("instance/history.db")
+    assert db_service.translate_placeholders(
+        "SELECT * FROM checks WHERE id = ?") == \
+        "SELECT * FROM checks WHERE id = %s"
+    assert db_service.validate_database_url(None) is None
+    assert "DATABASE_URL" in db_service.validate_database_url("mysql://x")
+
+    # Unsupported scheme: clear error at startup.
+    with _pytest.raises(ValueError, match="DATABASE_URL"):
+        create_app("testing", {
+            "DATABASE_PATH": str(tmp_path / "x.db"),
+            "DATABASE_URL": "mysql://u:p@h/db",
+        })
+    # PostgreSQL URL without the optional driver: clear install hint.
+    monkeypatch.setattr(db_service, "_psycopg", None)
+    with _pytest.raises(RuntimeError, match="requirements-optional"):
+        create_app("testing", {
+            "DATABASE_PATH": str(tmp_path / "y.db"),
+            "DATABASE_URL": "postgresql://u:p@localhost/db",
+        })
+
+
+def test_api_docs_removed_jwt_endpoint_kept(guest):
+    assert guest.get("/api/docs").status_code == 404
+    health = guest.get("/api/v1/health").get_json()
+    assert health["model_ready"] is True
+
+
+def test_dark_mode_assets_and_deployment_files():
+    root = Path(__file__).resolve().parent.parent
+    ui_js = (root / "static" / "ui.js").read_text()
+    assert "localStorage" not in ui_js
+    assert "theme-toggle" not in ui_js and "data-theme" not in ui_js
+    assert "/api/v1/health" in ui_js
+    css = (root / "static" / "style.css").read_text()
+    assert "@media (prefers-color-scheme: dark)" in css
+    assert "color-scheme: light dark" in css
+    assert "data-theme" not in css and ".theme-toggle" not in css
+    assert ".rating-box" in css and ".rating-scale" in css
+    assert ".donut" not in css
+    deployment = (root / "DEPLOYMENT.md").read_text()
+    for word in ("Render", "ephemeral", "DATABASE_URL", "SECRET_KEY",
+                 "/api/v1/health", "Vercel"):
+        assert word in deployment
+    assert "healthCheckPath: /api/v1/health" in \
+        (root / "render.yaml").read_text()
+    assert "psycopg" in (root / "requirements-optional.txt").read_text()
+    arch = (root / "docs" / "architecture.svg").read_text()
+    assert arch.startswith("<svg") and "Live Web Check" in arch
