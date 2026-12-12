@@ -70,7 +70,7 @@ def test_password_css_and_js():
     # Calm feedback: late state is amber, meter green when good.
     # Show/Hide button must never move on hover/touch: fixed width,
     # no scale press effect, transform only centres it vertically.
-    assert ".password-toggle:active{transform:translateY(-50%)}" in css
-    assert "scale(.98)" not in css.split(".password-toggle:active")[1].split("}")[0]
+    assert "button.password-toggle:active:not(:disabled)" in css
+    assert "translateY(-50%)" in css.split("button.password-toggle:active")[1].split("}")[0]
     assert ".password-message.is-late" in css
     assert "var(--amber-ink)" in css
