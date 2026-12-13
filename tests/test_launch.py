@@ -136,3 +136,28 @@ def test_sentry_off_without_dsn(tmp_path):
     app = create_app("testing", {
         "DATABASE_PATH": str(tmp_path / "test-history.db")})
     assert init_sentry(app) is False
+
+
+def test_favicon_logo_links_and_files(tmp_path):
+    from pathlib import Path
+    client = make_client(tmp_path)
+    body = client.get("/").get_data(as_text=True)
+    for name in ("favicon.svg", "favicon.ico", "favicon-32.png", "favicon-16.png",
+                 "apple-touch-icon.png", "site.webmanifest"):
+        assert name in body
+        assert client.get(f"/static/{name}").status_code == 200
+    static = Path(__file__).resolve().parents[1] / "static"
+    assert (static / "favicon.png").stat().st_size > 10000
+    import struct
+    def png_size(name):
+        data = (static / name).read_bytes()[:24]
+        assert data[:8] == b"\x89PNG\r\n\x1a\n"
+        return struct.unpack(">II", data[16:24])
+    assert png_size("favicon.png") == (512, 512)
+    assert png_size("favicon-32.png") == (32, 32)
+    assert png_size("favicon-16.png") == (16, 16)
+    assert png_size("apple-touch-icon.png") == (180, 180)
+    svg = (static / "favicon.svg").read_text()
+    for colour in ("#00295D", "#FEF6D6", "#D92A2C", "#019357"):
+        assert colour in svg
+    assert "<image" not in svg
