@@ -201,7 +201,7 @@ def build_report(predictor: Predictor, check: dict[str, Any],
     result, _ = predict_news(predictor, check["full_text"], max_text_length)
     info = predictor.model_info() or {}
     lines = [
-        "AIML-Based Fake News Detection System - Analysis Report",
+        "Fake News Detection - Analysis Report",
         "=" * 58,
         "AI-Powered News Verification",
         "",

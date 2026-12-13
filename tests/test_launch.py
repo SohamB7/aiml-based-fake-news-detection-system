@@ -54,6 +54,13 @@ def test_site_url_drives_canonical_robots_and_sitemap(tmp_path):
         client.get("/sitemap.xml").get_data(as_text=True))
 
 
+def test_website_name_is_fake_news_detection_only(tmp_path):
+    body = make_client(tmp_path).get("/").get_data(as_text=True)
+    assert "<title>Fake News Detection</title>" in body
+    assert "AIML-Based" not in body
+    assert 'property="og:site_name" content="Fake News Detection"' in body
+
+
 def test_seo_meta_on_public_page(tmp_path):
     body = make_client(tmp_path).get("/about").get_data(as_text=True)
     assert '<link rel="canonical" href="http://localhost/about">' in body

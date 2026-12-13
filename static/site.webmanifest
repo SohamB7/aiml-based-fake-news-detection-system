@@ -1,5 +1,5 @@
 {
-  "name": "AIML-Based Fake News Detection System",
+  "name": "Fake News Detection",
   "short_name": "Fake News Check",
   "icons": [
     {"src": "/static/favicon-32.png", "sizes": "32x32", "type": "image/png"},

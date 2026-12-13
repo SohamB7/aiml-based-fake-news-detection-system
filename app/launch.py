@@ -17,24 +17,24 @@ from markupsafe import Markup
 # are excluded from the sitemap instead.
 PUBLIC_PAGES = {
     "/": (
-        "AIML-Based Fake News Detection System",
+        "Fake News Detection",
         "Check a news story by text, link or file and see whether "
         "it looks real or fake, with confidence and live sources.",
     ),
     "/about": (
-        "About - AIML-Based Fake News Detection",
-        "About the AIML-Based Fake News Detection System: objective, "
+        "About - Fake News Detection",
+        "About the Fake News Detection: objective, "
         "problem, methodology, datasets, modules, tech stack, "
         "evaluation, limitations and team.",
     ),
     "/privacy": (
-        "Privacy Policy - AIML-Based Fake News Detection",
-        "Privacy Policy for the AIML-Based Fake News Detection "
+        "Privacy Policy - Fake News Detection",
+        "Privacy Policy for the Fake News Detection "
         "System: what data is stored and how it is used.",
     ),
     "/terms": (
-        "Terms of Use - AIML-Based Fake News Detection",
-        "Terms of Use for the AIML-Based Fake News Detection "
+        "Terms of Use - Fake News Detection",
+        "Terms of Use for the Fake News Detection "
         "System: results are a signal, not a fact-check.",
     ),
 }
@@ -94,7 +94,7 @@ def seo_context(config: Any, request: Any) -> dict[str, Any]:
         json_ld = Markup(json.dumps({
             "@context": "https://schema.org",
             "@type": "WebApplication",
-            "name": "AIML-Based Fake News Detection System",
+            "name": "Fake News Detection",
             "url": base + "/",
             "description": _DEFAULT_DESCRIPTION,
             "applicationCategory": "UtilitiesApplication",

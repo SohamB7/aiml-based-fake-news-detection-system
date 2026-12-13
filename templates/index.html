@@ -3,12 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>AIML-Based Fake News Detection System</title>
+  <title>Fake News Detection</title>
   <meta name="description" content="Check a news story by text, link or file and see whether it looks real or fake, with confidence and live sources.">
   {% include "_seo_head.html" %}
   <!-- Local files only. -->
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <script src="{{ url_for('static', filename='ui.js') }}"></script>
 </head>
@@ -20,7 +19,7 @@
         <span data-dateline>News check</span>
         <span>Fact Check Edition</span>
       </div>
-      <a class="wordmark" href="/" aria-label="Home">AIML-Based Fake News Detection</a>
+      <a class="wordmark" href="/" aria-label="Home">Fake News Detection</a>
       <div class="nav-rule">
         <nav aria-label="Account">
           <a href="/" aria-current="page">Check news</a>
@@ -370,7 +369,7 @@
                 <li>Images, video, audio and the original source of a
                 forwarded message are not checked.</li>
               </ul>
-              <p class="small checked-by">Checked by the AIML model and
+              <p class="small checked-by">Checked by the ML model and
               live sources. <a href="/about">Methodology</a> ·
               <a href="/about#corrections">Report an error</a></p>
             </div>
@@ -443,8 +442,8 @@
 
   <footer>
     <div class="container colophon">
-      <p class="colophon-name">AIML-Based Fake News Detection</p>
-      <p>© 2026 AIML-Based Fake News Detection System · Version {{ version }}</p>
+      <p class="colophon-name">Fake News Detection</p>
+      <p>© 2026 Fake News Detection · Version {{ version }}</p>
       <p><a href="/">Check news</a> · <a href="/about">About</a> ·
       <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms</a></p>
       <p class="colophon-note">A verdict is a signal, not proof. Verify before sharing.</p>

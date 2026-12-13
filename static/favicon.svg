@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <title>AIML-Based Fake News Detection System</title>
+  <title>Fake News Detection</title>
   <rect width="512" height="512" fill="#FEF6D6"/>
   <path d="M348 348L452 452" fill="none" stroke="#D92A2C" stroke-width="60" stroke-linecap="round"/>
   <circle cx="224" cy="224" r="164" fill="#FEF6D6" stroke="#00295D" stroke-width="44"/>

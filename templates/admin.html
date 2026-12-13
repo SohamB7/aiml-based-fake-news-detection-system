@@ -3,11 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Admin - AIML-Based Fake News Detection</title>
+  <title>Admin - Fake News Detection</title>
   <meta name="description" content="Admin panel: registered users, site totals and the feedback queue.">
   {% include "_seo_head.html" %}
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <script src="{{ url_for('static', filename='ui.js') }}"></script>
 </head>
@@ -19,7 +18,7 @@
         <span data-dateline>News check</span>
         <span>Fact Check Edition</span>
       </div>
-      <a class="wordmark" href="/" aria-label="Home">AIML-Based Fake News Detection</a>
+      <a class="wordmark" href="/" aria-label="Home">Fake News Detection</a>
       <div class="nav-rule">
         <nav aria-label="Account">
           <a href="/">Check news</a>
@@ -117,8 +116,8 @@
 
   <footer>
     <div class="container colophon">
-      <p class="colophon-name">AIML-Based Fake News Detection</p>
-      <p>© 2026 AIML-Based Fake News Detection System · Version {{ version }}</p>
+      <p class="colophon-name">Fake News Detection</p>
+      <p>© 2026 Fake News Detection · Version {{ version }}</p>
       <p><a href="/">Check news</a> · <a href="/about">About</a> ·
       <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms</a></p>
     </div>
