@@ -8,6 +8,7 @@
   <link rel="canonical" href="{{ seo_canonical_url }}">
   {% if seo_noindex %}<meta name="robots" content="noindex, nofollow">
   {% endif %}<meta property="og:type" content="website">
+  <meta property="og:locale" content="en_IN">
   <meta property="og:site_name" content="AIML-Based Fake News Detection System">
   <meta property="og:title" content="{{ seo_title }}">
   <meta property="og:description" content="{{ seo_description }}">
@@ -20,6 +21,9 @@
   <meta name="twitter:image" content="{{ seo_og_image_url }}">
   <meta name="twitter:title" content="{{ seo_title }}">
   <meta name="twitter:description" content="{{ seo_description }}">
+  <meta name="twitter:image:alt" content="AIML-Based Fake News Detection System: is this news real or fake?">
+  {% if seo_json_ld %}<script type="application/ld+json">{{ seo_json_ld }}</script>
+  {% endif %}
   {% if google_site_verification %}<meta name="google-site-verification" content="{{ google_site_verification }}">
   {% endif %}{% if umami %}<script defer src="{{ umami.script_url }}" data-website-id="{{ umami.website_id }}"></script>
   {% endif %}

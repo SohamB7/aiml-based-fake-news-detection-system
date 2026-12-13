@@ -47,6 +47,7 @@ def test_gunicorn_exact_pin():
     dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
     assert '"gunicorn==23.0.0"' in dockerfile
     assert "gunicorn>=" not in dockerfile
+    assert "-r requirements-optional.txt" in dockerfile
     deploy = (ROOT / "DEPLOYMENT.md").read_text(encoding="utf-8")
     assert "gunicorn==23.0.0" in deploy
 

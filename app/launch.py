@@ -5,9 +5,12 @@ Everything here is opt-in via environment variables and degrades to
 with none of them configured (see DEPLOYMENT.md, "Launch stack").
 """
 
+import json
 import re
 from typing import Any, Optional
 from urllib.parse import urlparse
+
+from markupsafe import Markup
 
 # Public, indexable pages: path -> (title, description). Auth/admin
 # pages are deliberately absent; they get a noindex robots meta and
@@ -85,13 +88,29 @@ def seo_context(config: Any, request: Any) -> dict[str, Any]:
     path = request.path or "/"
     title, description = PUBLIC_PAGES.get(
         path, (_DEFAULT_TITLE, _DEFAULT_DESCRIPTION))
+    base = site_base(config, request)
+    json_ld = ""
+    if path in PUBLIC_PAGES:
+        json_ld = Markup(json.dumps({
+            "@context": "https://schema.org",
+            "@type": "WebApplication",
+            "name": "AIML-Based Fake News Detection System",
+            "url": base + "/",
+            "description": _DEFAULT_DESCRIPTION,
+            "applicationCategory": "UtilitiesApplication",
+            "operatingSystem": "Web",
+            "inLanguage": "en",
+            "image": base + "/static/og-image.png",
+            "offers": {"@type": "Offer", "price": "0",
+                       "priceCurrency": "INR"},
+        }).replace("</", "<\\/"))
     return {
-        "seo_canonical_url": site_base(config, request) + path,
+        "seo_canonical_url": base + path,
         "seo_title": title,
         "seo_description": description,
         "seo_noindex": path not in PUBLIC_PAGES,
-        "seo_og_image_url": site_base(config, request)
-        + "/static/og-image.png",
+        "seo_json_ld": json_ld,
+        "seo_og_image_url": base + "/static/og-image.png",
         "google_site_verification": str(
             config.get("GOOGLE_SITE_VERIFICATION") or "").strip(),
         "umami": umami_settings(config),

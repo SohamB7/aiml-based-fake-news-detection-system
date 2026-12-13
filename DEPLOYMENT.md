@@ -104,10 +104,9 @@ feedback — would be lost. For anything beyond a demo:
 
 1. Add a Render PostgreSQL database (or any hosted Postgres).
 2. Set `DATABASE_URL` on the web service to its connection string.
-3. Make sure the optional driver is installed: the service needs
-   `psycopg` from `requirements-optional.txt`. With the Docker
-   runtime, add it to the image, e.g. change the install line in
-   the Dockerfile to also install `requirements-optional.txt`.
+3. The Docker image already installs `requirements-optional.txt`,
+   so the `psycopg` Postgres driver is present. Only set
+   `DATABASE_URL`; no extra install step is needed.
 
 The model artifacts in `model/` ship inside the image/repository,
 so they persist across deploys; only runtime data needs the
@@ -167,17 +166,24 @@ is the fix if cold starts matter, not a rewrite.
 - `/sitemap.xml` lists only `/`, `/about`, `/privacy`, `/terms`,
   built from `SITE_URL` when set.
 - Every page head carries canonical, Open Graph and Twitter card
-  tags (`templates/_seo_head.html`); auth/admin/404 pages also get
+  tags (`templates/_seo_head.html`); public pages also carry honest
+  WebApplication JSON-LD structured data. Auth/admin/404 pages get
   `noindex, nofollow`. OG tags are what WhatsApp/social previews
   render; the home and about footers carry a WhatsApp share link
-  (`templates/_share.html`, plain link, no script).
+  (`templates/_share.html`, plain link, no script). Set `SITE_URL`
+  to the final public origin so canonical, sitemap and preview-image
+  URLs are absolute and stable; a custom domain ranks and shares
+  better than a free subdomain. No code can guarantee first place
+  on Google: ranking depends on indexing, relevance, links and
+  competition.
 - Search Console: add the property, verify either by DNS TXT
   record in Cloudflare (Domain property, recommended) or by the
   HTML-tag method with the token in `GOOGLE_SITE_VERIFICATION`
   (URL-prefix property), then submit
   `https://your-domain/sitemap.xml` under Sitemaps and use URL
-  Inspection on `/` to request indexing. Indexing is Google's
-  decision and timeline, not something the code can force.
+  Inspection on `/` to request indexing, then test the shared link
+  preview in WhatsApp. Indexing and ranking are Google's decision
+  and timeline, not something the code can force.
 
 ### Backups
 
@@ -258,7 +264,7 @@ app's own server-side connection keeps working.
 2. Create a free Supabase project. Copy the Session pooler Postgres connection string from Project Settings, Database. Add `?sslmode=require` if not present.
 3. On Render: New, Web Service, connect the GitHub repository, choose Docker runtime (the included `Dockerfile` and `render.yaml` are used). Free plan.
 4. Environment variables on Render: `FLASK_ENV=production`, `SECRET_KEY` (long random, generate value), `DATABASE_URL` (Supabase string, server-side only), `TRUSTED_PROXY_COUNT=1`, optional `ADMIN_EMAILS` (team member emails), optional `FACTCHECK_API_KEY`, `UMAMI_WEBSITE_ID`, `SENTRY_DSN`.
-5. Make sure `psycopg` is installed for Postgres: add `requirements-optional.txt` install to the Dockerfile line, or deploy with SQLite only for a throwaway demo (accounts/history are lost on restart on Render free).
+5. `psycopg` for Postgres is already installed in the Docker image from `requirements-optional.txt`; no extra step. SQLite-only deploy remains a throwaway demo option (accounts/history are lost on restart on Render free).
 6. Health check path: `/api/v1/health`. Start command is in the Dockerfile: `gunicorn run:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 60`. For a non-Docker Python service use Build `pip install -r requirements.txt "gunicorn==23.0.0"` (exact pin, same as the Dockerfile) and that start command.
 7. Deploy. Open the `onrender.com` URL on desktop and on your phone browser. First hit after idle sleep takes about a minute on free tier. Then run `supabase-rls.sql` in the Supabase SQL Editor (see the RLS section above) before any real user registers.
 8. Optional custom domain via Cloudflare DNS (domain registration is the only paid part), then set `SITE_URL=https://your-domain` (required in production so canonical/OG URLs never come from a request Host header), verify Google Search Console and submit `/sitemap.xml`. If Cloudflare proxying is on, set `TRUSTED_PROXY_COUNT=2` (Cloudflare + Render); Render alone is `1`. Never set it higher than the real proxy count.

@@ -61,6 +61,11 @@ def test_seo_meta_on_public_page(tmp_path):
     assert 'property="og:description"' in body
     assert 'property="og:url" content="http://localhost/about"' in body
     assert 'name="twitter:card" content="summary_large_image"' in body
+    assert 'property="og:locale" content="en_IN"' in body
+    assert 'name="twitter:image:alt"' in body
+    assert 'type="application/ld+json"' in body
+    assert '"@type": "WebApplication"' in body
+    assert '"image": "http://localhost/static/og-image.png"' in body
     assert 'name="robots" content="noindex' not in body
 
 
@@ -69,6 +74,7 @@ def test_auth_pages_are_noindex(tmp_path):
     for path in ("/login", "/register"):
         body = client.get(path).get_data(as_text=True)
         assert 'name="robots" content="noindex, nofollow"' in body
+        assert "application/ld+json" not in body
 
 
 def test_no_analytics_or_verification_when_env_unset(tmp_path):

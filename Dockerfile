@@ -6,8 +6,8 @@ WORKDIR /app
 # gunicorn is the production WSGI server (not needed for local runs).
 # Exact pin: 23.0.0 is the first release fixing the HTTP request
 # smuggling issue in earlier versions; bump deliberately, not by drift.
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt "gunicorn==23.0.0"
+COPY requirements.txt requirements-optional.txt ./
+RUN pip install --no-cache-dir -r requirements.txt -r requirements-optional.txt "gunicorn==23.0.0"
 
 COPY . .
 
