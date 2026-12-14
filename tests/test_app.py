@@ -699,6 +699,19 @@ def test_about_page_explains_project(guest):
                     "Dr. G. G. Taware"):
         assert section in body, section
     assert 'href="/about"' in body
+    roles = (
+        "Soham Santosh Bankar</td><td>Project Lead, Python and Frontend Developer, Documentation Lead",
+        "Abhijit Rohidas Gadade</td><td>Data Analyst and Researcher",
+        "Sarthak Dattatray Zagare</td><td>Software Tester and Data Support",
+        "Sanket Arvind Khandagale</td><td>ML Model Evaluator",
+    )
+    positions = [body.index(role) for role in roles]
+    assert positions == sorted(positions)
+    for old_role in ("Team lead, integration and report",
+                     "Data collection, preprocessing and literature",
+                     "Models and evaluation",
+                     "Frontend, testing and documentation"):
+        assert old_role not in body
 
 
 def test_health_reports_model_ready_and_accuracy(guest):
